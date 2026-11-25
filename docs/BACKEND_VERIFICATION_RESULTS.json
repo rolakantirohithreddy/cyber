@@ -1,0 +1,229 @@
+{
+  "timestamp": "2026-11-25T15:29:02.162470+00:00",
+  "target_url": "http://127.0.0.1:8000",
+  "mode": "in_process_testclient",
+  "total_tests": 31,
+  "passed": 31,
+  "failed": 0,
+  "pass_rate_pct": 100.0,
+  "total_latency_ms": 27542.21,
+  "tests": [
+    {
+      "test": "1.1 Liveness Health Check (GET /health)",
+      "subsystem": "Health",
+      "status": "PASS",
+      "latency_ms": 45.76,
+      "details": "{'status': 'ok', 'timestamp': '2026-11-25T15:28:34.656390Z', 'version': '0.1.0'}"
+    },
+    {
+      "test": "1.2 Readiness Diagnostics (GET /health/ready)",
+      "subsystem": "Health",
+      "status": "PASS",
+      "latency_ms": 11.58,
+      "details": "{'status': 'ready', 'timestamp': '2026-11-25T15:28:34.664985+00:00', 'version': '0.1.0', 'ml_engine': {'ready': True, 'model_version': 'XGBoost-2Stage-20260927', 'features_count': 39, 'stage2_classes_count': 33, 'warmup_latency_ms': 34.39, 'error': None}, 'capture_driver': {'npcap_available': True, "
+    },
+    {
+      "test": "2.1 Authenticate Default User (POST /auth/login)",
+      "subsystem": "Auth",
+      "status": "PASS",
+      "latency_ms": 547.89,
+      "details": "Token received, role=None"
+    },
+    {
+      "test": "2.2 Fetch Authenticated Profile (GET /auth/me)",
+      "subsystem": "Auth",
+      "status": "PASS",
+      "latency_ms": 21.89,
+      "details": "{'email': 'test@gmail.com', 'role': 'analyst', 'is_verified': True, 'created_at': '2026-11-10 12:13:30.733346', 'full_name': None}"
+    },
+    {
+      "test": "3.1 Retrieve Testing Presets (GET /testing/presets)",
+      "subsystem": "Testing",
+      "status": "PASS",
+      "latency_ms": 18.0,
+      "details": "Found 4 attack presets"
+    },
+    {
+      "test": "3.2 Multi-Agent Attack Execution (POST /testing/run)",
+      "subsystem": "Agents & Pipeline",
+      "status": "PASS",
+      "latency_ms": 9269.37,
+      "details": "Incident #638 classified as DDoS"
+    },
+    {
+      "test": "4.1 Incident Feed Inventory (GET /incidents)",
+      "subsystem": "Incident Management",
+      "status": "PASS",
+      "latency_ms": 21.62,
+      "details": "Total incidents: 50"
+    },
+    {
+      "test": "4.2 Incident Aggregated Metrics (GET /incidents/stats)",
+      "subsystem": "Incident Management",
+      "status": "PASS",
+      "latency_ms": 25.62,
+      "details": "{'total_incidents': 496, 'high_critical_count': 340, 'avg_pipeline_latency_ms': 1.77, 'contained_incidents': 2}"
+    },
+    {
+      "test": "4.3 Incident Full Detail Hydration (GET /incidents/{id})",
+      "subsystem": "Incident Management",
+      "status": "PASS",
+      "latency_ms": 18.07,
+      "details": "Hydrated report for incident #638"
+    },
+    {
+      "test": "4.4 Agent Execution Traces (GET /incidents/{id}/traces)",
+      "subsystem": "Agents & Pipeline",
+      "status": "PASS",
+      "latency_ms": 12.51,
+      "details": "Agent traces: 6 execution steps"
+    },
+    {
+      "test": "4.5 Incident Analyst Notes Audit (POST/GET notes)",
+      "subsystem": "Incident Management",
+      "status": "PASS",
+      "latency_ms": 42.94,
+      "details": "Notes count: 1"
+    },
+    {
+      "test": "5.1 Apply Containment Action (POST /incidents/{id}/mitigate)",
+      "subsystem": "Mitigation Engine",
+      "status": "PASS",
+      "latency_ms": 58.55,
+      "details": "{'status': 'mitigated', 'incident_id': 638, 'source_ip': '192.0.2.1 (test)', 'firewall_rule_applied': True, 'message': 'Mitigation applied for 192.0.2.1 (test)'}"
+    },
+    {
+      "test": "5.2 Rollback Mitigation (POST /incidents/{id}/rollback)",
+      "subsystem": "Mitigation Engine",
+      "status": "PASS",
+      "latency_ms": 36.31,
+      "details": "{'success': True, 'action_id': 19, 'incident_id': 638, 'status': 'Rolled Back', 'target': '192.0.2.1', 'rolled_back_at': '2026-11-25T15:28:44.724606'}"
+    },
+    {
+      "test": "6.1 Flow Telemetry Timeline (GET /traffic/timeline)",
+      "subsystem": "Traffic Monitoring",
+      "status": "PASS",
+      "latency_ms": 18.65,
+      "details": "Timeline samples: 30"
+    },
+    {
+      "test": "6.2 Threat Distribution Analytics (GET /traffic/analytics)",
+      "subsystem": "Traffic Monitoring",
+      "status": "PASS",
+      "latency_ms": 34.94,
+      "details": "{'total_traffic_samples': 116, 'total_incidents': 496, 'mitigated_incidents': 5, 'severity_distribution': {'Low': 3, 'Medium': 153, 'High': 147, 'Critical': 193}, 'status_distribution': {'Awaiting Review': 489, 'Contained': 2, 'Rolled Back': 5}, 'top_attack_vectors': [{'attack_type': 'DNS_SPOOFING',"
+    },
+    {
+      "test": "7.1 Scapy Interface Discovery (GET /monitoring/interfaces)",
+      "subsystem": "Packet Capture",
+      "status": "PASS",
+      "latency_ms": 28.61,
+      "details": "Network interfaces available: 9"
+    },
+    {
+      "test": "7.2 Live Wire Sniffer Status (GET /monitoring/status)",
+      "subsystem": "Packet Capture",
+      "status": "PASS",
+      "latency_ms": 17.42,
+      "details": "{'monitoring_active': False, 'active': False, 'is_capturing': False, 'current_target_ip': None, 'target_ip': None, 'mode': None, 'selected_interface': None, 'host_ip': '10.188.129.224', 'local_ips': ['0.0.0.0', '10.188.129.224', '127.0.0.1', '169.254.160.113', '169.254.182.164', '169.254.37.14', '16"
+    },
+    {
+      "test": "8.1 Network Topology Inventory (GET /devices)",
+      "subsystem": "Device Management",
+      "status": "PASS",
+      "latency_ms": 16977.88,
+      "details": "Discovered endpoints: 1"
+    },
+    {
+      "test": "8.2 Trusted IoT Allowlist (GET /devices/trusted)",
+      "subsystem": "Device Management",
+      "status": "PASS",
+      "latency_ms": 12.33,
+      "details": "Trusted IoT whitelist: 0 devices"
+    },
+    {
+      "test": "9.1 AI Assistant Provider Status (GET /assistant/provider/status)",
+      "subsystem": "AI Assistant",
+      "status": "PASS",
+      "latency_ms": 8.88,
+      "details": "{'provider': 'offline_fallback', 'model': 'rule_based_grounded_engine', 'status': 'degraded_fallback', 'api_key_configured': True, 'supports_streaming': False, 'last_error': \"GEMINI_API_KEY in environment is invalid for Google AI Studio (expected 'AIza...' key format, got prefix 'AQ.A...'). Serving "
+    },
+    {
+      "test": "9.2 Grounded Threat Analysis Chat (POST /assistant/chat)",
+      "subsystem": "AI Assistant",
+      "status": "PASS",
+      "latency_ms": 54.21,
+      "details": "Reply length: 695 chars"
+    },
+    {
+      "test": "10.1 ReportLab Incident PDF Export (GET /incidents/{id}/report)",
+      "subsystem": "Reporting",
+      "status": "PASS",
+      "latency_ms": 31.15,
+      "details": "Valid PDF binary generated (3835 bytes)"
+    },
+    {
+      "test": "10.2 Executive Session Summary (GET /reports/session-summary)",
+      "subsystem": "Reporting",
+      "status": "PASS",
+      "latency_ms": 58.3,
+      "details": "Executive PDF report generated (4385 bytes)"
+    },
+    {
+      "test": "11.1 Host Hardware Vitals (GET /system/vitals)",
+      "subsystem": "System Diagnostics",
+      "status": "PASS",
+      "latency_ms": 87.36,
+      "details": "{'timestamp': '2026-11-25T15:29:02.074276+00:00', 'host': {'hostname': 'RRR', 'os': 'Windows 11', 'python_version': '3.14.6', 'cpu_cores': 12, 'cpu_percent': 0.0, 'memory_used_mb': 10072.9, 'memory_total_mb': 16010.7, 'memory_percent': 62.9, 'disk_used_gb': 246.23, 'disk_total_gb': 475.83, 'disk_fre"
+    },
+    {
+      "test": "11.2 ML Model Architecture Registry (GET /system/model-info)",
+      "subsystem": "System Diagnostics",
+      "status": "PASS",
+      "latency_ms": 14.87,
+      "details": "Version: XGBoost-2stage-20260927_184325"
+    },
+    {
+      "test": "11.3 MITRE ATT&CK Knowledge Base (GET /system/knowledge)",
+      "subsystem": "System Diagnostics",
+      "status": "PASS",
+      "latency_ms": 14.4,
+      "details": "Knowledge entries loaded"
+    },
+    {
+      "test": "12.1 Virtual IoT Lab Session State (GET /simulation/lab/session)",
+      "subsystem": "Simulation Lab",
+      "status": "PASS",
+      "latency_ms": 13.91,
+      "details": "{'session_id': '56dd7ce7-7e91-4dd4-94dd-5025666ec0a3', 'device_process': {'status': 'stopped', 'pid': None, 'started_at': None, 'stopped_at': None, 'exit_code': None, 'scenario': None, 'line_count': 0}, 'test_process': {'status': 'stopped', 'pid': None, 'started_at': None, 'stopped_at': None, 'exit_"
+    },
+    {
+      "test": "12.2 Virtual IoT Emulated Nodes (GET /simulation/lab/devices)",
+      "subsystem": "Simulation Lab",
+      "status": "PASS",
+      "latency_ms": 16.6,
+      "details": "Virtual simulated devices: 3"
+    },
+    {
+      "test": "12.3 CICIoT2023 Dataset Replay Engine (GET /simulation/replay/status)",
+      "subsystem": "Simulation Lab",
+      "status": "PASS",
+      "latency_ms": 12.46,
+      "details": "{'session_id': 'b5fea47d-7de8-404b-953c-c3c9e83ef3a9', 'status': 'idle', 'progress_percent': 0.0, 'speed_multiplier': 1.0, 'total_samples': 6, 'processed_samples': 0, 'correct_predictions': 0, 'incorrect_predictions': 0, 'accuracy_percent': 0.0, 'detected_attacks': 0, 'detected_benign': 0, 'avg_late"
+    },
+    {
+      "test": "13.1 Recent Telemetry Events (GET /events/recent)",
+      "subsystem": "Event Bus & SSE",
+      "status": "PASS",
+      "latency_ms": 8.74,
+      "details": "Recent published events: 5"
+    },
+    {
+      "test": "13.2 Real-Time SSE Event Stream (GET /events/stream)",
+      "subsystem": "Event Bus & SSE",
+      "status": "PASS",
+      "latency_ms": 1.39,
+      "details": "SSE stream connection confirmed"
+    }
+  ]
+}

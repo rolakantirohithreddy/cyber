@@ -1,0 +1,201 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==============================================================================
+   KRONOS AUTHORITATIVE DESIGN SYSTEM — DUAL AURORA TOKENS
+   Locked Light & Dark Themes with High Contrast Accessibility
+   ============================================================================== */
+
+:root,
+html.light {
+  color-scheme: light;
+
+  /* Intentional Daylight Surface System (Off-white canvas, soft lavender/cyan atmosphere) */
+  --canvas-bg: #F6F7FB;
+  --surface-primary: #FFFFFF;
+  --surface-secondary: #EEF2FA;
+  --surface-elevated: #E6ECF8;
+
+  /* Refined Borders */
+  --border-subtle: #E1E7F4;
+  --border-strong: #C5D0E6;
+
+  /* Crisp Dark Ink Typography */
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #5C6B82;
+
+  /* Controlled Accents */
+  --intelligence-violet: #5B4CF5;
+  --electric-cyan: #0284C7;
+  --signal-emerald: #047857;
+  --warning-amber: #B45309;
+  --threat-crimson: #DC2626;
+  --info-blue: #1D4ED8;
+
+  /* Atmospheric Layering & Elevation */
+  --canvas-atmosphere:
+    radial-gradient(62% 50% at 14% 0%, rgba(91, 76, 245, 0.085) 0%, transparent 72%),
+    radial-gradient(54% 48% at 88% 8%, rgba(2, 132, 199, 0.085) 0%, transparent 70%),
+    radial-gradient(45% 40% at 52% 96%, rgba(16, 185, 129, 0.05) 0%, transparent 72%);
+  --panel-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 12px 30px -14px rgba(79, 70, 229, 0.12);
+  --glow-cyan-shadow: 0 8px 24px -6px rgba(2, 132, 199, 0.22);
+  --glow-violet-shadow: 0 8px 24px -6px rgba(91, 76, 245, 0.22);
+  --glow-threat-shadow: 0 8px 24px -6px rgba(220, 38, 38, 0.22);
+
+  /* Primary Button tokens */
+  --btn-primary-bg: linear-gradient(135deg, #4F46E5 0%, #0284C7 100%);
+  --btn-primary-fg: #FFFFFF;
+
+  accent-color: var(--intelligence-violet);
+  scrollbar-color: #C5D0E6 #EEF2FA;
+}
+
+html.dark {
+  color-scheme: dark;
+
+  /* Sophisticated Charcoal & Deep Violet Atmospheric System (No harsh flat navy or neon) */
+  --canvas-bg: #0B0B14;
+  --surface-primary: #141422;
+  --surface-secondary: #10101C;
+  --surface-elevated: #1D1D30;
+
+  /* Borders */
+  --border-subtle: #28273E;
+  --border-strong: #3E3C5E;
+
+  /* Clean Readable Light Typography */
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+
+  /* Controlled Accents */
+  --intelligence-violet: #A78BFA;
+  --electric-cyan: #38BDF8;
+  --signal-emerald: #2DD4BF;
+  --warning-amber: #FBBF24;
+  --threat-crimson: #FB7185;
+  --info-blue: #60A5FA;
+
+  /* Atmospheric Depth */
+  --canvas-atmosphere:
+    radial-gradient(62% 52% at 18% 0%, rgba(99, 102, 241, 0.14) 0%, transparent 72%),
+    radial-gradient(50% 45% at 86% 10%, rgba(56, 189, 248, 0.11) 0%, transparent 72%),
+    radial-gradient(45% 40% at 50% 100%, rgba(45, 212, 191, 0.06) 0%, transparent 70%);
+  --panel-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 40px -20px rgba(0, 0, 0, 0.65);
+  --glow-cyan-shadow: 0 0 24px -6px rgba(56, 189, 248, 0.25);
+  --glow-violet-shadow: 0 0 24px -6px rgba(167, 139, 250, 0.25);
+  --glow-threat-shadow: 0 0 26px -6px rgba(251, 113, 133, 0.28);
+
+  --btn-primary-bg: linear-gradient(135deg, #6366F1 0%, #0EA5E9 100%);
+  --btn-primary-fg: #FFFFFF;
+
+  accent-color: var(--electric-cyan);
+  scrollbar-color: #3E3C5E #10101C;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--canvas-bg);
+  background-image: var(--canvas-atmosphere);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.tabular-nums,
+[data-tabular-nums="true"] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Native form controls in both themes */
+select,
+input,
+textarea {
+  color-scheme: inherit;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--surface-secondary);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+/* Surface primitives */
+.kronos-panel,
+.obsidian-panel {
+  background: var(--surface-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--panel-shadow);
+  border-radius: 12px;
+}
+
+.kronos-panel-elevated,
+.obsidian-panel-elevated {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--panel-shadow);
+  border-radius: 12px;
+}
+
+.kronos-btn-primary {
+  background-image: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+}
+
+.glow-cyan {
+  box-shadow: var(--glow-cyan-shadow);
+}
+
+.glow-threat {
+  box-shadow: var(--glow-threat-shadow);
+}
+
+.glow-violet {
+  box-shadow: var(--glow-violet-shadow);
+}
+
+.aurora-gradient {
+  background: linear-gradient(
+    135deg,
+    rgba(91, 76, 245, 0.14) 0%,
+    rgba(2, 132, 199, 0.14) 55%,
+    rgba(16, 185, 129, 0.1) 100%
+  );
+}
+
+.dark .aurora-gradient {
+  background: linear-gradient(
+    135deg,
+    rgba(167, 139, 250, 0.14) 0%,
+    rgba(56, 189, 248, 0.12) 55%,
+    rgba(45, 212, 191, 0.08) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

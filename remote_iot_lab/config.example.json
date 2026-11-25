@@ -1,0 +1,49 @@
+{
+  "server_url": "http://127.0.0.1:8000",
+  "pairing_code": "KRN-DEMO",
+  "agent_hostname": "laptop-b-iot-lab",
+  "agent_version": "2.4.0",
+  "telemetry_interval_seconds": 2.0,
+  "simulated_devices": [
+    {
+      "id": "cam-01",
+      "name": "Hikvision Virtual IP Camera",
+      "type": "camera",
+      "ip": "192.168.1.105",
+      "mac": "00:1A:2B:3C:4D:5E",
+      "protocols": ["RTSP", "HTTP"]
+    },
+    {
+      "id": "plug-01",
+      "name": "TP-Link Kasa Smart Plug",
+      "type": "smart_plug",
+      "ip": "192.168.1.106",
+      "mac": "50:C7:BF:11:22:33",
+      "protocols": ["MQTT", "TCP"]
+    },
+    {
+      "id": "sensor-01",
+      "name": "Bosch Environmental Multi-Sensor",
+      "type": "sensor",
+      "ip": "192.168.1.107",
+      "mac": "AC:67:B2:44:55:66",
+      "protocols": ["CoAP", "UDP"]
+    },
+    {
+      "id": "light-01",
+      "name": "Philips Hue Smart Hub & Light",
+      "type": "smart_light",
+      "ip": "192.168.1.108",
+      "mac": "00:17:88:77:88:99",
+      "protocols": ["REST", "Zigbee-IP"]
+    },
+    {
+      "id": "gw-01",
+      "name": "OpenWrt IoT Edge Gateway",
+      "type": "gateway",
+      "ip": "192.168.1.1",
+      "mac": "C8:3A:35:AA:BB:CC",
+      "protocols": ["DNS", "DHCP", "ICMP"]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "sklearn_training_version": "1.6.1",
+  "sklearn_runtime_version": "1.9.1",
+  "scaler_max_difference": 1.871935165809191e-05,
+  "scaler_mean_difference": 6.260007138501342e-06,
+  "sigmoid_calibration_max_diff": 1.4208101140056328e-08,
+  "sigmoid_calibration_mean_diff": 4.26110497812419e-09,
+  "all_classes_match": false,
+  "sample_evaluations": [
+    {
+      "id": 1,
+      "ground_truth": "Benign",
+      "e2e_prediction": "Benign",
+      "e2e_attack_category": "Benign",
+      "prob_attack": 0.26259448047703177,
+      "prob_benign": 0.7374055195229683,
+      "s2_confidence": 0.5805697441101074,
+      "scaler_max_diff": 3.9275903615495883e-07,
+      "sigmoid_diff": 1.1245651576619053e-08,
+      "agreement": true
+    },
+    {
+      "id": 2,
+      "ground_truth": "DDoS-SYN_Flood",
+      "e2e_prediction": "DOS-HTTP_FLOOD",
+      "e2e_attack_category": "DoS",
+      "prob_attack": 0.9996167682945293,
+      "prob_benign": 0.0003832317054707213,
+      "s2_confidence": 0.9266470074653625,
+      "scaler_max_diff": 1.871935165809191e-05,
+      "sigmoid_diff": 1.2113643421685083e-11,
+      "agreement": false
+    },
+    {
+      "id": 3,
+      "ground_truth": "DDoS-UDP_Flood",
+      "e2e_prediction": "DDOS-SLOWLORIS",
+      "e2e_attack_category": "DDoS",
+      "prob_attack": 0.9996167678647683,
+      "prob_benign": 0.00038323213523172583,
+      "s2_confidence": 0.6557464003562927,
+      "scaler_max_diff": 1.3318099149728369e-05,
+      "sigmoid_diff": 7.653622180470165e-11,
+      "agreement": false
+    },
+    {
+      "id": 4,
+      "ground_truth": "Mirai-greeth_flood",
+      "e2e_prediction": "MIRAI-GREIP_FLOOD",
+      "e2e_attack_category": "Mirai",
+      "prob_attack": 0.9996167682945293,
+      "prob_benign": 0.0003832317054707213,
+      "s2_confidence": 0.9995507597923279,
+      "scaler_max_diff": 4.1399054566682025e-06,
+      "sigmoid_diff": 1.2113643421685083e-11,
+      "agreement": false
+    },
+    {
+      "id": 5,
+      "ground_truth": "Recon-PortScan",
+      "e2e_prediction": "DOS-HTTP_FLOOD",
+      "e2e_attack_category": "DoS",
+      "prob_attack": 0.9996167682945293,
+      "prob_benign": 0.0003832317054707213,
+      "s2_confidence": 0.854938805103302,
+      "scaler_max_diff": 5.971684942096545e-07,
+      "sigmoid_diff": 1.2113643421685083e-11,
+      "agreement": false
+    },
+    {
+      "id": 6,
+      "ground_truth": "Benign",
+      "e2e_prediction": "Benign",
+      "e2e_attack_category": "Benign",
+      "prob_attack": 0.30559724272814937,
+      "prob_benign": 0.6944027572718506,
+      "s2_confidence": 0.6033211946487427,
+      "scaler_max_diff": 3.9275903615495883e-07,
+      "sigmoid_diff": 1.4208101140056328e-08,
+      "agreement": true
+    }
+  ]
+}

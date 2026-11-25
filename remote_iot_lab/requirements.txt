@@ -1,0 +1,5 @@
+# KRONOS Remote IoT Laboratory & Agent Dependencies
+# Lightweight, standard Python 3.10+ runtime - zero heavy ML or CUDA packages needed on Laptop B
+requests>=2.28.0
+urllib3>=1.26.0
+pydantic>=2.0.0

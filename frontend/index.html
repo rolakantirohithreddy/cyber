@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" class="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F6F7FB" />
+    <meta name="description" content="KRONOS — AI-Driven IoT Network Intelligence, Two-Stage XGBoost Detection, TreeSHAP Explainability & Multi-Agent Incident Response" />
+
+    <title>KRONOS — Explainable IoT Cybersecurity Intelligence</title>
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Pre-paint theme initialization preventing flash of wrong theme -->
+    <script>
+      try {
+        var stored = localStorage.getItem('kronos-theme') || 'dark';
+        var resolved = stored === 'system'
+          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : (stored === 'light' ? 'light' : 'dark');
+        var root = document.documentElement;
+        root.classList.remove('dark', 'light');
+        root.classList.add(resolved);
+        root.style.colorScheme = resolved;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0B0B14' : '#F6F7FB');
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="bg-canvas text-text-primary antialiased selection:bg-violet-intelligence/20 selection:text-text-primary">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

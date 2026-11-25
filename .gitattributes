@@ -1,0 +1,11 @@
+# ==============================================================================
+# KRONOS Git Attributes & Git LFS Configuration
+# ==============================================================================
+
+# Ensure consistent line endings across platforms
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+
+# Git LFS tracking for large ML model weights and binary artifacts (>50MB / >100MB)
+backend/app/services/ml_model/stage2_multiclass_*.json filter=lfs diff=lfs merge=lfs -text
