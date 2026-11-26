@@ -1,0 +1,23 @@
+:root {
+  --bg: #f2f0f9;
+  --panel: #fff;
+  --surface: var(--panel);
+  --ink: #231f32;
+  --muted: #605b73;
+  --line: #e5e1ef;
+  --accent: #6b3bd0;
+  --tint: #f1edf9;
+  --body: 'Manrope Variable', sans-serif;
+  --display: 'Space Grotesk Variable', sans-serif;
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --bg: #15141e;
+  --panel: #232132;
+  --ink: #f7f3ff;
+  --muted: #c3bbd4;
+  --line: #3a3649;
+  --accent: #bd9aff;
+  --tint: #302a42;
+  color-scheme: dark;
+}

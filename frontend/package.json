@@ -1,44 +1,42 @@
 {
-  "name": "kronos-command-center",
+  "name": "kronos-frontend",
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.62.8",
-    "@xterm/addon-fit": "^0.11.0",
-    "@xterm/xterm": "^6.0.0",
-    "axios": "^1.7.9",
-    "clsx": "^2.1.1",
-    "framer-motion": "^11.15.0",
-    "lucide-react": "^0.468.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-hook-form": "^7.54.1",
-    "react-router-dom": "^6.28.0",
-    "recharts": "^2.15.0",
-    "tailwind-merge": "^2.5.5",
-    "zod": "^3.24.1",
-    "zustand": "^5.0.2"
+    "@fontsource-variable/manrope": "5.2.8",
+    "@fontsource-variable/space-grotesk": "5.2.8",
+    "lucide-react": "0.468.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "react-router-dom": "7.9.6",
+    "pdf-lib": "1.17.1",
+    "marked": "15.0.12",
+    "dompurify": "3.3.1",
+    "zod": "4.1.12"
   },
   "devDependencies": {
-    "@testing-library/jest-dom": "^6.6.3",
-    "@testing-library/react": "^16.1.0",
-    "@types/node": "^22.10.2",
-    "@types/react": "^18.3.18",
-    "@types/react-dom": "^18.3.5",
-    "@vitejs/plugin-react": "^4.3.4",
-    "autoprefixer": "^10.4.20",
-    "jsdom": "^25.0.1",
-    "postcss": "^8.4.49",
-    "tailwindcss": "^3.4.16",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.3",
-    "vitest": "^2.1.8"
+    "@playwright/test": "1.56.1",
+    "@types/node": "22.19.1",
+    "@types/react": "19.1.9",
+    "@types/react-dom": "19.1.7",
+    "@vitejs/plugin-react": "5.1.1",
+    "eslint": "9.39.1",
+    "typescript-eslint": "8.47.0",
+    "typescript": "5.9.3",
+    "vite": "7.2.2",
+    "vitest": "4.0.13"
   }
 }
