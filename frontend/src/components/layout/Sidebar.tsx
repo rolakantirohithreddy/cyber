@@ -1,25 +1,26 @@
 import React, { useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   LayoutDashboard,
   Network,
   Radio,
   ShieldAlert,
-  LifeBuoy,
+  ShieldCheck,
   BrainCircuit,
   FileText,
   Settings,
-  FlaskConical,
+  User as UserIcon,
+  Camera,
   PlaySquare,
   FileCode2,
-  Presentation,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  FlaskConical,
+  ExternalLink,
   X,
 } from 'lucide-react'
-import { KronosLogo } from '@/assets/brand/KronosLogo'
 import { KronosSymbol } from '@/assets/brand/KronosSymbol'
 import { useAuthStore } from '@/stores/authStore'
 import { getLabAvailabilityApi } from '@/services/api/system'
@@ -32,29 +33,20 @@ interface SidebarProps {
   onCloseMobile?: () => void
 }
 
-interface NavItem {
-  name: string
-  to: string
-  icon: React.ComponentType<{ className?: string }>
-  matchPrefix?: string
-}
-
-const PRIMARY_MODULES: NavItem[] = [
-  { name: 'Overview', to: '/app', icon: LayoutDashboard },
-  { name: 'Network', to: '/app/network', icon: Network },
-  { name: 'Live Monitoring', to: '/app/monitoring', icon: Radio },
-  { name: 'Threats & Incidents', to: '/app/incidents', icon: ShieldAlert },
-  { name: 'Response Center', to: '/app/response', icon: LifeBuoy },
-  { name: 'AI Intelligence', to: '/app/ai', icon: BrainCircuit },
-  { name: 'Reports & History', to: '/app/reports', icon: FileText },
-  { name: 'Settings', to: '/app/settings', icon: Settings },
+const PRIMARY_NAV = [
+  { to: '/app', end: true, label: 'Overview', icon: LayoutDashboard },
+  { to: '/app/network', label: 'Network', icon: Network },
+  { to: '/app/monitoring', label: 'Live Monitoring', icon: Radio },
+  { to: '/app/incidents', label: 'Threats & Incidents', icon: ShieldAlert },
+  { to: '/app/response', label: 'Response Center', icon: ShieldCheck },
+  { to: '/app/ai', label: 'AI Intelligence', icon: BrainCircuit },
+  { to: '/app/reports', label: 'Reports & History', icon: FileText },
 ]
 
-const DEV_LAB_ITEMS: NavItem[] = [
-  { name: 'Virtual IoT Lab', to: '/app/lab', icon: FlaskConical },
-  { name: 'Dataset Replay', to: '/app/replay', icon: PlaySquare },
-  { name: 'PCAP Analyzer', to: '/app/pcap', icon: FileCode2 },
-  { name: 'Demo Walkthrough', to: '/app/presentation', icon: Presentation },
+const DEVELOPER_NAV = [
+  { to: '/app/lab', label: 'Virtual Camera Lab', icon: Camera },
+  { to: '/app/replay', label: 'Dataset Replay', icon: PlaySquare },
+  { to: '/app/pcap', label: 'PCAP Analyzer', icon: FileCode2 },
 ]
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -64,10 +56,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   const { user, token } = useAuthStore()
-  const [devToolsOpen, setDevToolsOpen] = useState(false)
+  const [devExpanded, setDevExpanded] = useState(false)
 
-  const userRole = (user?.role || 'viewer').toLowerCase()
-  const isRoleEligible = userRole === 'admin' || userRole === 'analyst'
+  const role = (user?.role || 'viewer').toLowerCase()
+  const isRoleEligible = role === 'admin' || role === 'analyst'
 
   const { data: labAvailability } = useQuery({
     queryKey: ['lab-availability'],
@@ -78,163 +70,166 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const showDeveloperTools = Boolean(isRoleEligible && labAvailability?.authorized)
 
-  const navContent = (isMobileDrawer: boolean) => {
-    const isNarrow = !isMobileDrawer && collapsed
+  const renderNavLink = (
+    item: { to: string; end?: boolean; label: string; icon: React.ComponentType<{ className?: string }> },
+    compactLabel = false
+  ) => {
+    const Icon = item.icon
     return (
-      <div className="flex flex-col h-full bg-canvas-primary border-r border-border-subtle select-none">
-        {/* Brand Header */}
-        <div className="flex items-center justify-between h-16 px-4 border-b border-border-subtle/70 shrink-0">
-          {isNarrow ? (
-            <div className="mx-auto" title="KRONOS Security Console">
-              <KronosSymbol size={28} />
-            </div>
-          ) : (
-            <KronosLogo symbolSize={28} showSubtitle={true} />
-          )}
-          {isMobileDrawer && onCloseMobile && (
-            <button
-              type="button"
-              onClick={onCloseMobile}
-              aria-label="Close navigation menu"
-              className="p-1.5 rounded-lg border border-border-subtle text-text-secondary hover:text-text-primary"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        {/* 8 Primary Security Modules */}
-        <nav aria-label="Primary security modules" className="flex-1 overflow-y-auto px-2.5 py-4 space-y-1.5">
-          {!isNarrow && (
-            <div className="px-3 pb-1 text-[10px] font-mono uppercase tracking-wider text-text-muted">
-              Security Console
-            </div>
-          )}
-
-          {PRIMARY_MODULES.map((item) => {
-            const Icon = item.icon
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/app'}
-                onClick={isMobileDrawer ? onCloseMobile : undefined}
-                title={isNarrow ? item.name : undefined}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-[13px] font-medium transition-all group',
-                    isActive
-                      ? 'bg-violet-intelligence/12 text-violet-intelligence border border-violet-intelligence/30 font-semibold shadow-sm'
-                      : 'text-text-secondary hover:text-text-primary hover:bg-canvas-secondary',
-                    isNarrow && 'justify-center px-0'
-                  )
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:scale-105" />
-                {!isNarrow && <span className="flex-1 truncate">{item.name}</span>}
-              </NavLink>
-            )
-          })}
-
-          {/* Hidden & Collapsed Developer Tools / Research Lab (Authorized + Admin Enabled Only) */}
-          {showDeveloperTools && (
-            <div className="pt-4 mt-4 border-t border-border-subtle/70">
-              <button
-                type="button"
-                onClick={() => setDevToolsOpen((v) => !v)}
-                aria-expanded={devToolsOpen}
-                title={isNarrow ? 'Developer Tools & Research Lab' : undefined}
-                className={cn(
-                  'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-text-muted hover:text-text-primary hover:bg-canvas-secondary transition-colors',
-                  isNarrow && 'justify-center px-0'
-                )}
-              >
-                <FlaskConical className="w-4 h-4 shrink-0 text-violet-intelligence" />
-                {!isNarrow && (
-                  <>
-                    <span className="flex-1 text-left truncate">Developer Tools</span>
-                    <ChevronDown
-                      className={cn('w-3.5 h-3.5 transition-transform', devToolsOpen && 'rotate-180')}
-                    />
-                  </>
-                )}
-              </button>
-
-              {(devToolsOpen || isNarrow) && devToolsOpen && (
-                <div className="mt-1 space-y-1 pl-2">
-                  {DEV_LAB_ITEMS.map((item) => {
-                    const Icon = item.icon
-                    return (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        onClick={isMobileDrawer ? onCloseMobile : undefined}
-                        className={({ isActive }) =>
-                          cn(
-                            'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors',
-                            isActive
-                              ? 'bg-cyan-electric/10 text-cyan-electric border border-cyan-electric/30 font-semibold'
-                              : 'text-text-secondary hover:text-text-primary hover:bg-canvas-secondary'
-                          )
-                        }
-                      >
-                        <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{item.name}</span>
-                      </NavLink>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </nav>
-
-        {/* Collapse Footer (Desktop only) */}
-        {!isMobileDrawer && (
-          <div className="p-3 border-t border-border-subtle/70 shrink-0">
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              className="flex items-center justify-center w-full py-1.5 rounded-lg hover:bg-canvas-secondary text-text-muted hover:text-text-primary transition-colors text-xs font-mono"
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            >
-              {collapsed ? (
-                <ChevronRight className="w-4 h-4" />
-              ) : (
-                <div className="flex items-center gap-2">
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>Collapse</span>
-                </div>
-              )}
-            </button>
-          </div>
-        )}
-      </div>
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.end}
+        onClick={onCloseMobile}
+        title={collapsed ? item.label : undefined}
+        className={({ isActive }) =>
+          cn(
+            'group flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-medium transition-all duration-150 select-none',
+            isActive
+              ? 'bg-gradient-to-r from-[#7038F5] to-[#8657FF] text-white shadow-prism-violet font-semibold'
+              : 'text-[#A1A0B8] hover:text-white hover:bg-[#232332]',
+            collapsed && 'justify-center px-2',
+            compactLabel && 'text-[13px] py-2'
+          )
+        }
+      >
+        <Icon className="w-[18px] h-[18px] shrink-0" />
+        {!collapsed && <span className="truncate">{item.label}</span>}
+      </NavLink>
     )
   }
 
+  const sidebarContent = (
+    <div className="h-full flex flex-col bg-[#191923] dark:bg-[#181824] text-[#F5F3FF] border-r border-[#2C2C3E] select-none">
+      {/* Brand Header */}
+      <div className={cn('h-16 px-4 flex items-center justify-between border-b border-[#2C2C3E] shrink-0', collapsed && 'justify-center px-2')}>
+        <Link
+          to="/app"
+          onClick={onCloseMobile}
+          className="flex items-center gap-2.5 min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <KronosSymbol size={30} />
+          {!collapsed && (
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-display font-extrabold text-base tracking-tight text-white">
+                  KRONOS
+                </span>
+                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[#7038F5]/25 text-[#D8CAFF] border border-[#8657FF]/40">
+                  PRISM
+                </span>
+              </div>
+              <p className="text-[10px] text-[#A1A0B8] truncate">IoT Security Intelligence</p>
+            </div>
+          )}
+        </Link>
+
+        {onCloseMobile && mobileOpen ? (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close sidebar"
+            className="lg:hidden p-1.5 rounded-xl text-[#A1A0B8] hover:text-white hover:bg-[#232332]"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="hidden lg:inline-flex p-1.5 rounded-xl text-[#A1A0B8] hover:text-white hover:bg-[#232332] transition-colors"
+          >
+            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          </button>
+        )}
+      </div>
+
+      {/* Main Modules */}
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+        <div className="space-y-1.5">
+          {!collapsed && (
+            <p className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-[#76758F]">
+              Security Console
+            </p>
+          )}
+          <nav aria-label="Console modules" className="space-y-1">
+            {PRIMARY_NAV.map((item) => renderNavLink(item))}
+          </nav>
+        </div>
+
+        {/* Gated & Collapsed Developer Tools */}
+        {showDeveloperTools && (
+          <div className="pt-2 border-t border-[#2C2C3E] space-y-1.5">
+            <button
+              type="button"
+              onClick={() => setDevExpanded((v) => !v)}
+              aria-expanded={devExpanded}
+              className={cn(
+                'w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider text-[#B6B5CC] hover:text-white hover:bg-[#232332] transition-colors',
+                collapsed && 'justify-center px-2'
+              )}
+              title="Developer Tools"
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <FlaskConical className="w-4 h-4 text-[#8657FF] shrink-0" />
+                {!collapsed && <span className="truncate">Developer Tools</span>}
+              </span>
+              {!collapsed && (
+                <ChevronDown
+                  className={cn('w-4 h-4 transition-transform duration-150', devExpanded && 'rotate-180')}
+                />
+              )}
+            </button>
+
+            {devExpanded && (
+              <nav aria-label="Developer tools" className="space-y-1 pl-1">
+                {DEVELOPER_NAV.map((item) => renderNavLink(item, true))}
+              </nav>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Anchored Settings & Profile */}
+      <div className="px-3 py-3 border-t border-[#2C2C3E] space-y-1 shrink-0 bg-[#15151E]">
+        {renderNavLink({ to: '/app/settings', label: 'Settings', icon: Settings })}
+        {renderNavLink({ to: '/app/profile', label: 'Profile', icon: UserIcon })}
+        {!collapsed && (
+          <Link
+            to="/"
+            onClick={onCloseMobile}
+            className="flex items-center justify-between px-3.5 py-2 rounded-2xl text-xs font-medium text-[#A1A0B8] hover:text-white hover:bg-[#232332] transition-colors"
+          >
+            <span>Public Homepage</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        )}
+      </div>
+    </div>
+  )
+
   return (
     <>
-      {/* Desktop Sidebar */}
+      {/* Desktop Sticky Sidebar */}
       <aside
         className={cn(
-          'hidden lg:block relative h-screen transition-all duration-300 z-30 shrink-0',
-          collapsed ? 'w-16' : 'w-64'
+          'hidden lg:block shrink-0 transition-[width] duration-200 h-screen sticky top-0',
+          collapsed ? 'w-[76px]' : 'w-[258px]'
         )}
       >
-        {navContent(false)}
+        {sidebarContent}
       </aside>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Mobile Drawer Sidebar */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
+        <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
             onClick={onCloseMobile}
-            aria-hidden="true"
           />
-          <aside className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl">
-            {navContent(true)}
+          <aside className="fixed inset-y-0 left-0 w-[264px] max-w-[85vw] z-10 shadow-2xl">
+            {sidebarContent}
           </aside>
         </div>
       )}

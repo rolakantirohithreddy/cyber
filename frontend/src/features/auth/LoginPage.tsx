@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { Eye, EyeOff, AlertCircle, CheckCircle2, MailWarning, ArrowRight } from 'lucide-react'
 import { AuthLayout } from './AuthLayout'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
@@ -9,43 +9,42 @@ import { useAuthStore } from '@/stores/authStore'
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate()
   const location = useLocation()
-  const { login, token, user } = useAuthStore()
+  const routeState = (location.state as { verifiedMessage?: string; prefillEmail?: string } | null) || null
+  const loginStore = useAuthStore((s) => s.login)
 
-  const rawFrom = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from
-  const candidatePath = rawFrom?.pathname ? `${rawFrom.pathname}${rawFrom.search || ''}` : '/app'
-  const postLoginTarget = candidatePath.startsWith('/app') ? candidatePath : '/app'
-  const notice = (location.state as { notice?: string } | null)?.notice || null
-
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(routeState?.prefillEmail || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [touched, setTouched] = useState<{ email?: boolean; password?: boolean }>({})
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (token && user) {
-      navigate(postLoginTarget, { replace: true })
-    }
-  }, [token, user, postLoginTarget, navigate])
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setTouched({ email: true, password: true })
     setErrorMessage(null)
-    setLoading(true)
+    setUnverifiedEmail(null)
 
+    if (!email.trim() || !password) {
+      setErrorMessage('Please enter both your email address and password.')
+      return
+    }
+
+    setLoading(true)
     try {
-      await login(email, password)
-      navigate(postLoginTarget, { replace: true })
+      await loginStore(email.trim(), password)
+      navigate('/app', { replace: true })
     } catch (err: any) {
-      const msg = err.message || 'Sign in failed'
-      setErrorMessage(msg)
-      if (msg.toLowerCase().includes('verify')) {
-        navigate('/verify-otp', {
-          state: {
-            email,
-            notice: 'Your email address is not verified yet. Enter your verification code or request a new one below.',
-          },
-        })
+      const status = err?.response?.status
+      const detail = err?.response?.data?.detail
+      const msg = typeof detail === 'string' ? detail : err?.message || 'Unable to sign in right now.'
+
+      if (status === 403 && msg.toLowerCase().includes('verify')) {
+        setUnverifiedEmail(email.trim())
+        setErrorMessage('This account still requires email verification before signing in.')
+      } else {
+        setErrorMessage(msg)
       }
     } finally {
       setLoading(false)
@@ -54,82 +53,121 @@ export const LoginPage: React.FC = () => {
 
   return (
     <AuthLayout
-      title="Sign in to KRONOS"
-      subtitle="Enter your email and password to open the security console"
+      title="Welcome back"
+      subtitle="Sign in to access KRONOS PRISM security monitoring and device insights."
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {notice && !errorMessage && (
-          <div className="p-3.5 rounded-xl bg-emerald-signal/10 border border-emerald-signal/30 flex items-start gap-2.5 text-xs sm:text-sm text-emerald-signal">
+      <form onSubmit={handleSubmit} method="post" action="#" className="space-y-5">
+        {routeState?.verifiedMessage && (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-prism-mint/14 border border-prism-mint/35 text-xs sm:text-sm text-emerald-signal"
+          >
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{notice}</span>
+            <span>{routeState.verifiedMessage}</span>
           </div>
         )}
 
         {errorMessage && (
-          <div className="p-3.5 rounded-xl bg-crimson-threat/10 border border-crimson-threat/30 flex items-start gap-2.5 text-xs sm:text-sm text-crimson-threat">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{errorMessage}</span>
+          <div
+            role="alert"
+            className="p-3.5 rounded-2xl bg-crimson-threat/10 border border-crimson-threat/30 text-xs sm:text-sm text-crimson-threat space-y-2"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+            {unverifiedEmail && (
+              <div className="pt-1 flex items-center justify-between gap-2 border-t border-crimson-threat/20">
+                <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
+                  <MailWarning className="w-3.5 h-3.5 text-amber-warning" />
+                  Need to verify {unverifiedEmail}?
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    navigate('/verify-otp', {
+                      state: { email: unverifiedEmail, notice: 'Enter your 6-digit OTP code or resend a fresh code.' },
+                    })
+                  }
+                >
+                  Verify Account
+                </Button>
+              </div>
+            )}
           </div>
         )}
 
         <Input
-          label="Email Address"
+          id="login-email"
+          name="email"
           type="email"
-          required
-          autoComplete="email"
+          label="Email Address"
           placeholder="you@organization.com"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          leftIcon={<Mail className="w-4 h-4" />}
+          onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+          error={touched.email && !email.trim() ? 'Email address is required.' : undefined}
+          required
         />
 
         <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label htmlFor="login-password" className="text-xs font-semibold text-text-secondary">
+              Password
+            </label>
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-violet-intelligence hover:underline"
+            >
+              Forgot Password?
+            </Link>
+          </div>
           <Input
-            label="Password"
+            id="login-password"
+            name="current-password"
             type={showPassword ? 'text' : 'password'}
-            required
-            autoComplete="current-password"
             placeholder="Enter your password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            leftIcon={<Lock className="w-4 h-4" />}
+            onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+            error={touched.password && !password ? 'Password is required.' : undefined}
+            required
             rightIcon={
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
+                onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="text-text-muted hover:text-text-primary transition-colors focus:outline-none"
+                aria-pressed={showPassword}
+                className="p-1 text-text-muted hover:text-text-primary transition-colors"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             }
           />
-          <div className="flex justify-end pt-0.5">
-            <Link
-              to="/forgot-password"
-              className="text-xs font-medium text-violet-intelligence hover:underline"
-            >
-              Forgot Password?
-            </Link>
-          </div>
         </div>
 
         <Button
           type="submit"
           variant="primary"
           size="lg"
-          className="w-full mt-2"
           isLoading={loading}
+          className="w-full"
+          rightIcon={<ArrowRight className="w-4 h-4" />}
         >
           Sign In
         </Button>
 
-        <div className="text-center pt-4 border-t border-border-subtle text-xs sm:text-sm text-text-secondary">
-          <span>New to KRONOS? </span>
-          <Link to="/register" className="text-violet-intelligence hover:underline font-semibold">
-            Create Account
+        <p className="text-center text-xs sm:text-sm text-text-secondary pt-1">
+          New to KRONOS PRISM?{' '}
+          <Link to="/register" className="font-semibold text-violet-intelligence hover:underline">
+            Create an account
           </Link>
-        </div>
+        </p>
       </form>
     </AuthLayout>
   )

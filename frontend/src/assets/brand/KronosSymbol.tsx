@@ -1,76 +1,49 @@
-import React from 'react'
+import React, { useId } from 'react'
+import { cn } from '@/utils/cn'
 
-interface KronosSymbolProps extends React.SVGProps<SVGSVGElement> {
+interface KronosSymbolProps {
   size?: number
   className?: string
-  glow?: boolean
+  animated?: boolean
 }
 
 export const KronosSymbol: React.FC<KronosSymbolProps> = ({
-  size = 32,
-  className = '',
-  glow = true,
-  ...props
+  size = 34,
+  className,
+  animated = false,
 }) => {
+  const uid = useId().replace(/:/g, '')
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 48 48"
+      viewBox="0 0 64 64"
       fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      {...props}
+      aria-hidden="true"
+      className={cn(animated && 'prism-pulse-soft', className)}
     >
       <defs>
-        <radialGradient id="symbolGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.4" />
-          <stop offset="100%" stopColor="#22D3EE" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#22D3EE" />
-          <stop offset="100%" stopColor="#A78BFA" />
+        <linearGradient id={`prism-top-${uid}`} x1="12" y1="10" x2="52" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#8657FF" />
+          <stop offset="55%" stopColor="#43AFE4" />
+          <stop offset="100%" stopColor="#50B5A4" />
+        </linearGradient>
+        <linearGradient id={`prism-right-${uid}`} x1="32" y1="24" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#EF72C8" />
+          <stop offset="100%" stopColor="#FFA477" />
+        </linearGradient>
+        <linearGradient id={`prism-left-${uid}`} x1="12" y1="22" x2="32" y2="54" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7038F5" />
+          <stop offset="100%" stopColor="#43AFE4" />
         </linearGradient>
       </defs>
 
-      {/* Ambient background glow */}
-      {glow && <circle cx="24" cy="24" r="22" fill="url(#symbolGlow)" />}
-
-      {/* Outer Chronos Coordinate Ring */}
-      <circle
-        cx="24"
-        cy="24"
-        r="21"
-        stroke="#233444"
-        strokeWidth="1.25"
-        strokeDasharray="4 3"
-      />
-      <circle cx="24" cy="3" r="1.5" fill="#22D3EE" />
-      <circle cx="45" cy="24" r="1.5" fill="#22D3EE" />
-      <circle cx="24" cy="45" r="1.5" fill="#22D3EE" />
-      <circle cx="3" cy="24" r="1.5" fill="#22D3EE" />
-
-      {/* Middle Layered Angular Shield */}
-      <polygon
-        points="24,6 40,14 42,32 32,42 16,42 6,32 8,14"
-        stroke="url(#shieldGrad)"
-        strokeWidth="2"
-        fill="#0C141E"
-        fillOpacity="0.85"
-      />
-
-      {/* Inner Intelligence Core Diamond */}
-      <polygon
-        points="24,12 36,24 24,36 12,24"
-        stroke="#A78BFA"
-        strokeWidth="1.5"
-        fill="#152230"
-      />
-
-      {/* Central Sentinel Vigilance Iris */}
-      <circle cx="24" cy="24" r="5" fill="#22D3EE" />
-      <circle cx="24" cy="24" r="2.25" fill="#080D14" />
-      <circle cx="25.5" cy="22.5" r="0.75" fill="#FFFFFF" />
+      <rect x="4" y="4" width="56" height="56" rx="16" fill="#191923" stroke="rgba(134,87,255,0.4)" strokeWidth="1.5" />
+      <path d="M32 12L50 22.5L32 32.5L14 22.5L32 12Z" fill={`url(#prism-top-${uid})`} />
+      <path d="M14 22.5L32 32.5V52L14 41.5V22.5Z" fill={`url(#prism-left-${uid})`} fillOpacity="0.92" />
+      <path d="M32 32.5L50 22.5V41.5L32 52V32.5Z" fill={`url(#prism-right-${uid})`} fillOpacity="0.92" />
+      <circle cx="32" cy="32.5" r="4.2" fill="#FFFFFF" />
+      <circle cx="32" cy="32.5" r="7.5" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="1.2" />
     </svg>
   )
 }

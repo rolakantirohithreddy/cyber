@@ -43,18 +43,26 @@ export interface SystemReadiness {
     driver_available?: boolean
     npcap_available?: boolean
     primary_interface: string | null
+    driver?: string
     driver_notes?: string | null
     available?: boolean
+    interface_count?: number
     interfaces_count?: number
+    interfaces?: Array<{ name: string; description?: string; friendly_name?: string }>
   }
   database: {
     connected: boolean
     engine: string
+    error?: string | null
   }
   detection_pipeline: {
     queue_size: number
+    queue_maxsize?: number
     total_processed: number
     attacks_detected: number
+    benign_flows?: number
+    agent_runs_completed?: number
+    agent_runs_dropped?: number
     worker_alive: boolean
   }
   system_resources: {
@@ -65,9 +73,13 @@ export interface SystemReadiness {
     cpu_count?: number
   }
   llm_provider?: {
-    mode: 'offline_fallback' | 'gemini'
-    model_name: string
-    available: boolean
+    provider: string
+    configured_provider?: string
+    model: string
+    status: string
+    api_key_configured?: boolean
+    supports_streaming?: boolean
+    last_error?: string | null
   }
 }
 
@@ -101,6 +113,7 @@ export interface IncidentSummary {
   status?: string
   run_id?: string | null
   input_source?: string
+  source?: string
 }
 
 export interface IncidentDetail extends IncidentSummary {
@@ -112,6 +125,7 @@ export interface IncidentDetail extends IncidentSummary {
   shap_base_value?: number
   inference_latency_ms?: number
   shap_latency_ms?: number
+  pipeline_latency_ms?: number
   context?: {
     attack_name: string
     mitre_attack_id: string
@@ -200,16 +214,40 @@ export interface TrafficTimelineResponse {
 }
 
 export interface TrafficAnalytics {
-  total_samples: number
+  total_traffic_samples: number
   total_incidents: number
+  mitigated_incidents: number
+  severity_distribution: {
+    Low: number
+    Medium: number
+    High: number
+    Critical: number
+  }
+  status_distribution: Record<string, number>
+  top_attack_vectors: { attack_type: string; count: number }[]
+  traffic_rates: {
+    average_packet_rate: number
+    peak_packet_rate: number
+  }
+  pipeline_latencies_ms: {
+    average: number
+    minimum: number
+    maximum: number
+  }
+  // Normalized helper getters populated by API layer
+  total_samples: number
   critical_incidents: number
   high_incidents: number
   medium_incidents: number
   low_incidents: number
-  benign_flows: number
   top_attack_types: { attack_type: string; count: number }[]
   avg_pipeline_latency_ms: number
-  fast_inference_latency_ms: number
+}
+
+export interface TestingPresetItem {
+  name: string
+  description: string
+  features: Record<string, number>
 }
 
 // ── Devices & Network ────────────────────────────────────────────────────────
@@ -226,7 +264,6 @@ export interface DiscoveredDevice {
   nickname?: string | null
   last_seen_ip?: string | null
   pinned_at?: string | null
-  // Compatibility / UI helper aliases
   ip_address?: string
   mac_address?: string
   status?: string
@@ -239,7 +276,6 @@ export interface PinDeviceRequest {
   mac: string
   device_type: string
   nickname?: string | null
-  // Compatibility aliases
   ip_address?: string
   mac_address?: string
   hostname?: string
@@ -257,7 +293,6 @@ export interface MonitoringStatus {
   arp_redirect_active?: boolean
   host_ip?: string
   local_ips?: string[]
-  // UI aliases
   active?: boolean
   is_capturing?: boolean
   target_ip?: string | null
@@ -324,15 +359,18 @@ export interface ReplayMetrics {
 }
 
 export interface PcapAnalysisResult {
-  total_packets: number
-  total_flows: number
+  total_packets?: number
+  packet_count?: number
+  total_flows?: number
+  flows_extracted?: number
   attacks_detected: number
-  duration_seconds: number
+  benign_flows?: number
+  duration_seconds?: number
+  analysis_time_ms?: number
   incidents: IncidentSummary[]
   filename?: string
   file_size_bytes?: number
   packets_analyzed?: number
-  flows_extracted?: number
   incidents_created?: {
     incident_id: number
     attack_type: string
@@ -371,6 +409,8 @@ export interface ModelInfo {
   n_attack_classes: number
   dataset: string
   architecture: string
+  shap_supported?: boolean
+  pipeline_version?: string
 }
 
 // ── System & User Settings ───────────────────────────────────────────────────
@@ -382,6 +422,7 @@ export interface UserSettings {
 
 export interface GlobalSettings {
   host_mitigation_enabled: boolean
+  lab_enabled?: boolean
   default_cooldown_seconds: number
   max_pcap_size_mb: number
   environment_role: string

@@ -1,11 +1,20 @@
 /**
- * Utility formatters for numerical telemetry, timestamps, and network statistics.
+ * Utility formatters for telemetry, timestamps, numbers, and attack terminology.
  */
+
+function parseUtcIso(isoString: string): Date {
+  const s = isoString.trim()
+  // FastAPI serializes naive UTC datetimes without 'Z'; append 'Z' so local timezone displays accurately
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s) && !s.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(s)) {
+    return new Date(`${s}Z`)
+  }
+  return new Date(s)
+}
 
 export function formatTimestamp(isoString: string | null | undefined): string {
   if (!isoString) return '—'
   try {
-    const d = new Date(isoString)
+    const d = parseUtcIso(isoString)
     if (isNaN(d.getTime())) return isoString
     return new Intl.DateTimeFormat('en-US', {
       hour: '2-digit',
@@ -23,7 +32,7 @@ export function formatTimestamp(isoString: string | null | undefined): string {
 export function formatTimeOnly(isoString: string | null | undefined): string {
   if (!isoString) return '—'
   try {
-    const d = new Date(isoString)
+    const d = parseUtcIso(isoString)
     if (isNaN(d.getTime())) return isoString
     return new Intl.DateTimeFormat('en-US', {
       hour: '2-digit',
@@ -39,7 +48,7 @@ export function formatTimeOnly(isoString: string | null | undefined): string {
 export function formatRelativeTime(isoString: string | null | undefined): string {
   if (!isoString) return '—'
   try {
-    const d = new Date(isoString)
+    const d = parseUtcIso(isoString)
     const now = new Date()
     const diffSecs = Math.round((now.getTime() - d.getTime()) / 1000)
     if (diffSecs < 10) return 'Just now'
@@ -74,7 +83,6 @@ export function formatNumber(val: number | null | undefined, decimals = 0): stri
 
 export function formatPercent(val: number | null | undefined, decimals = 1): string {
   if (val === null || val === undefined || isNaN(val)) return '—'
-  // If val is between 0 and 1, multiply by 100
   const normalized = val <= 1 && val > 0 ? val * 100 : val
   return `${normalized.toFixed(decimals)}%`
 }
@@ -93,4 +101,30 @@ export function formatLatencyMs(ms: number | null | undefined): string {
   if (ms < 1) return '< 1 ms'
   if (ms >= 1000) return `${(ms / 1000).toFixed(2)} s`
   return `${ms.toFixed(1)} ms`
+}
+
+export function describeAttackPlainly(attackType: string | null | undefined): string {
+  const a = (attackType || '').toLowerCase()
+  if (a.includes('syn') || a.includes('ddos')) {
+    return 'A flood of connection requests intended to overwhelm a device and make it unresponsive.'
+  }
+  if (a.includes('udp') || a.includes('flood')) {
+    return 'High-volume data packets rapidly sent at a target port to exhaust bandwidth or processing capacity.'
+  }
+  if (a.includes('mirai')) {
+    return 'Automated botnet activity attempting to infect or coordinate smart devices for coordinated attacks.'
+  }
+  if (a.includes('scan') || a.includes('recon') || a.includes('discovery')) {
+    return 'Network probing searching for open ports, active services, or weak entry points on connected devices.'
+  }
+  if (a.includes('brute') || a.includes('cred') || a.includes('dictionary')) {
+    return 'Repeated automated sign-in guesses attempting to break into a device interface.'
+  }
+  if (a.includes('spoof') || a.includes('arp') || a.includes('mitm')) {
+    return 'Impersonation behavior trying to intercept or redirect network communications between devices.'
+  }
+  if (a.includes('benign') || a.includes('normal')) {
+    return 'Expected, healthy device communication matching baseline network patterns.'
+  }
+  return 'Unusual network traffic pattern flagged by the two-stage AI detector for inspection.'
 }

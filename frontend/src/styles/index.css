@@ -3,100 +3,133 @@
 @tailwind utilities;
 
 /* ==============================================================================
-   KRONOS AUTHORITATIVE DESIGN SYSTEM — DUAL AURORA TOKENS
-   Locked Light & Dark Themes with High Contrast Accessibility
+   KRONOS PRISM — CENTRALIZED SEMANTIC DESIGN TOKEN SYSTEM
+   Colourful SaaS clarity (PRISM Light) & Deep obsidian balance (PRISM Dark)
    ============================================================================== */
 
 :root,
 html.light {
   color-scheme: light;
 
-  /* Intentional Daylight Surface System (Off-white canvas, soft lavender/cyan atmosphere) */
-  --canvas-bg: #F6F7FB;
+  /* PRISM Light Palette */
+  --canvas-bg: #F0EFF9;
   --surface-primary: #FFFFFF;
-  --surface-secondary: #EEF2FA;
-  --surface-elevated: #E6ECF8;
+  --surface-secondary: #F6F5FC;
+  --surface-elevated: #ECEAF7;
 
-  /* Refined Borders */
-  --border-subtle: #E1E7F4;
-  --border-strong: #C5D0E6;
+  /* Dark Charcoal Sidebar (Persistent brand anchor matching reference) */
+  --sidebar-bg: #191923;
+  --sidebar-surface: #232332;
+  --sidebar-border: #2C2C3E;
+  --sidebar-text: #F5F3FF;
+  --sidebar-muted: #A1A0B8;
 
-  /* Crisp Dark Ink Typography */
-  --text-primary: #0F172A;
-  --text-secondary: #334155;
-  --text-muted: #5C6B82;
+  /* Borders & Ink */
+  --border-subtle: #E7E5F1;
+  --border-strong: #CFCBE3;
+  --text-primary: #202031;
+  --text-secondary: #62627D;
+  --text-muted: #6C6B86;
 
-  /* Controlled Accents */
-  --intelligence-violet: #5B4CF5;
-  --electric-cyan: #0284C7;
-  --signal-emerald: #047857;
+  /* Core PRISM Chromatic Accents */
+  --prism-violet: #7038F5;
+  --prism-purple: #8657FF;
+  --prism-blue: #43AFE4;
+  --prism-mint: #50B5A4;
+  --prism-peach: #FFA477;
+  --prism-lime: #94CD54;
+  --prism-orchid: #EF72C8;
+
+  /* Semantic Mapped Accents (WCAG AA compliant contrast on white & lavender) */
+  --intelligence-violet: #6830EB;
+  --electric-cyan: #0F7FB6;
+  --signal-emerald: #1F8374;
   --warning-amber: #B45309;
-  --threat-crimson: #DC2626;
-  --info-blue: #1D4ED8;
+  --threat-crimson: #C93048;
+  --info-blue: #1D68B8;
 
-  /* Atmospheric Layering & Elevation */
+  /* Soft Atmospheric Daylight Lighting */
   --canvas-atmosphere:
-    radial-gradient(62% 50% at 14% 0%, rgba(91, 76, 245, 0.085) 0%, transparent 72%),
-    radial-gradient(54% 48% at 88% 8%, rgba(2, 132, 199, 0.085) 0%, transparent 70%),
-    radial-gradient(45% 40% at 52% 96%, rgba(16, 185, 129, 0.05) 0%, transparent 72%);
-  --panel-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 12px 30px -14px rgba(79, 70, 229, 0.12);
-  --glow-cyan-shadow: 0 8px 24px -6px rgba(2, 132, 199, 0.22);
-  --glow-violet-shadow: 0 8px 24px -6px rgba(91, 76, 245, 0.22);
-  --glow-threat-shadow: 0 8px 24px -6px rgba(220, 38, 38, 0.22);
+    radial-gradient(58% 48% at 10% 0%, rgba(112, 56, 245, 0.08) 0%, transparent 72%),
+    radial-gradient(50% 44% at 92% 6%, rgba(67, 175, 228, 0.08) 0%, transparent 70%),
+    radial-gradient(48% 40% at 54% 100%, rgba(239, 114, 200, 0.06) 0%, transparent 72%);
 
-  /* Primary Button tokens */
-  --btn-primary-bg: linear-gradient(135deg, #4F46E5 0%, #0284C7 100%);
+  --panel-shadow: 0 2px 6px rgba(32, 32, 49, 0.03), 0 12px 32px -16px rgba(112, 56, 245, 0.14);
+  --float-shadow: 0 20px 50px -16px rgba(32, 32, 49, 0.16), 0 8px 20px -8px rgba(112, 56, 245, 0.18);
+  --glow-cyan-shadow: 0 10px 26px -8px rgba(67, 175, 228, 0.28);
+  --glow-violet-shadow: 0 10px 28px -6px rgba(112, 56, 245, 0.28);
+  --glow-threat-shadow: 0 10px 26px -6px rgba(201, 48, 72, 0.25);
+
+  --btn-primary-bg: linear-gradient(135deg, #7038F5 0%, #8657FF 100%);
   --btn-primary-fg: #FFFFFF;
 
-  accent-color: var(--intelligence-violet);
-  scrollbar-color: #C5D0E6 #EEF2FA;
+  --scrollbar-track: #ECEAF7;
+  --scrollbar-thumb: #C3BEDB;
+
+  accent-color: var(--prism-violet);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 html.dark {
   color-scheme: dark;
 
-  /* Sophisticated Charcoal & Deep Violet Atmospheric System (No harsh flat navy or neon) */
-  --canvas-bg: #0B0B14;
-  --surface-primary: #141422;
-  --surface-secondary: #10101C;
-  --surface-elevated: #1D1D30;
+  /* PRISM Dark Palette (Rich obsidian depth, never flat inverted light) */
+  --canvas-bg: #11111B;
+  --surface-primary: #202032;
+  --surface-secondary: #29293D;
+  --surface-elevated: #313149;
 
-  /* Borders */
-  --border-subtle: #28273E;
-  --border-strong: #3E3C5E;
+  --sidebar-bg: #181824;
+  --sidebar-surface: #232335;
+  --sidebar-border: #2E2E44;
+  --sidebar-text: #F5F3FF;
+  --sidebar-muted: #A6A4BE;
 
-  /* Clean Readable Light Typography */
-  --text-primary: #F8FAFC;
-  --text-secondary: #CBD5E1;
-  --text-muted: #94A3B8;
+  --border-subtle: #2E2E46;
+  --border-strong: #434366;
+  --text-primary: #F5F3FF;
+  --text-secondary: #B6B5CC;
+  --text-muted: #9897B2;
 
-  /* Controlled Accents */
-  --intelligence-violet: #A78BFA;
-  --electric-cyan: #38BDF8;
-  --signal-emerald: #2DD4BF;
-  --warning-amber: #FBBF24;
-  --threat-crimson: #FB7185;
-  --info-blue: #60A5FA;
+  /* Preserved Vibrant PRISM Accents tuned for dark surfaces */
+  --prism-violet: #8657FF;
+  --prism-purple: #9C78FF;
+  --prism-blue: #4FC2F7;
+  --prism-mint: #5BC8B6;
+  --prism-peach: #FFA477;
+  --prism-lime: #A2DB62;
+  --prism-orchid: #F28AD3;
 
-  /* Atmospheric Depth */
+  --intelligence-violet: #9B77FF;
+  --electric-cyan: #57C4F7;
+  --signal-emerald: #5BD1BE;
+  --warning-amber: #FFAF82;
+  --threat-crimson: #FF6B84;
+  --info-blue: #6FB7FF;
+
   --canvas-atmosphere:
-    radial-gradient(62% 52% at 18% 0%, rgba(99, 102, 241, 0.14) 0%, transparent 72%),
-    radial-gradient(50% 45% at 86% 10%, rgba(56, 189, 248, 0.11) 0%, transparent 72%),
-    radial-gradient(45% 40% at 50% 100%, rgba(45, 212, 191, 0.06) 0%, transparent 70%);
-  --panel-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 18px 40px -20px rgba(0, 0, 0, 0.65);
-  --glow-cyan-shadow: 0 0 24px -6px rgba(56, 189, 248, 0.25);
-  --glow-violet-shadow: 0 0 24px -6px rgba(167, 139, 250, 0.25);
-  --glow-threat-shadow: 0 0 26px -6px rgba(251, 113, 133, 0.28);
+    radial-gradient(62% 52% at 15% 0%, rgba(112, 56, 245, 0.18) 0%, transparent 72%),
+    radial-gradient(50% 46% at 88% 8%, rgba(67, 175, 228, 0.13) 0%, transparent 72%),
+    radial-gradient(45% 42% at 52% 100%, rgba(239, 114, 200, 0.08) 0%, transparent 72%);
 
-  --btn-primary-bg: linear-gradient(135deg, #6366F1 0%, #0EA5E9 100%);
+  --panel-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), 0 18px 42px -20px rgba(0, 0, 0, 0.58);
+  --float-shadow: 0 24px 56px -14px rgba(0, 0, 0, 0.65), 0 8px 24px -8px rgba(134, 87, 255, 0.24);
+  --glow-cyan-shadow: 0 0 26px -6px rgba(79, 194, 247, 0.28);
+  --glow-violet-shadow: 0 8px 28px -6px rgba(134, 87, 255, 0.35);
+  --glow-threat-shadow: 0 8px 26px -6px rgba(255, 107, 132, 0.3);
+
+  --btn-primary-bg: linear-gradient(135deg, #7038F5 0%, #8657FF 100%);
   --btn-primary-fg: #FFFFFF;
 
-  accent-color: var(--electric-cyan);
-  scrollbar-color: #3E3C5E #10101C;
+  --scrollbar-track: #181824;
+  --scrollbar-thumb: #3D3D5A;
+
+  accent-color: var(--prism-purple);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--canvas-bg);
   background-image: var(--canvas-atmosphere);
   background-attachment: fixed;
@@ -114,44 +147,95 @@ body {
   font-feature-settings: "tnum";
 }
 
-/* Native form controls in both themes */
+/* Native form controls adapt automatically to active scheme */
 select,
 input,
 textarea {
   color-scheme: inherit;
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: var(--surface-secondary);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--border-subtle);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--border-strong);
+/* Accessible focus outlines across interactive elements */
+:focus-visible {
+  outline: 2.5px solid var(--prism-violet);
+  outline-offset: 2px;
 }
 
-/* Surface primitives */
-.kronos-panel,
-.obsidian-panel {
+/* Native <dialog> modal scroll containment (MWG dialog pattern) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(17, 17, 27, 0.56);
+  backdrop-filter: blur(6px);
+}
+
+/* Accessible validation feedback after user interaction (:user-invalid) */
+:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--threat-crimson);
+}
+
+/* Scrollbar styling */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
+/* PRISM Surface & Gradient Utilities */
+.prism-card,
+.kronos-panel {
   background: var(--surface-primary);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--panel-shadow);
-  border-radius: 12px;
+  border-radius: 20px;
 }
 
-.kronos-panel-elevated,
-.obsidian-panel-elevated {
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--panel-shadow);
-  border-radius: 12px;
+.prism-card-soft {
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+}
+
+.prism-nav-active {
+  background: linear-gradient(135deg, #7038F5 0%, #8657FF 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 22px -6px rgba(112, 56, 245, 0.55);
+}
+
+.prism-gradient-hero {
+  background:
+    radial-gradient(48% 58% at 15% 15%, rgba(134, 87, 255, 0.24) 0%, transparent 65%),
+    radial-gradient(42% 52% at 85% 22%, rgba(67, 175, 228, 0.2) 0%, transparent 62%),
+    radial-gradient(44% 50% at 62% 85%, rgba(239, 114, 200, 0.16) 0%, transparent 65%),
+    radial-gradient(36% 40% at 24% 80%, rgba(80, 181, 164, 0.14) 0%, transparent 62%);
+}
+
+.prism-banner-violet {
+  background: linear-gradient(125deg, #5F2AE8 0%, #7038F5 46%, #8F64FF 78%, #5893F0 100%);
+}
+
+/* Gradient Metric Card Families (High contrast tested) */
+.prism-metric-violet {
+  background: linear-gradient(135deg, #622BE6 0%, #7B48FA 58%, #9870FF 100%);
+}
+.prism-metric-mint {
+  background: linear-gradient(135deg, #16796A 0%, #2B9B8A 58%, #50B5A4 100%);
+}
+.prism-metric-peach {
+  background: linear-gradient(135deg, #C74936 0%, #E46949 58%, #F48E63 100%);
+}
+.prism-metric-lime {
+  background: linear-gradient(135deg, #437714 0%, #5D9822 58%, #7BB836 100%);
 }
 
 .kronos-btn-primary {
@@ -159,43 +243,76 @@ textarea {
   color: var(--btn-primary-fg);
 }
 
-.glow-cyan {
-  box-shadow: var(--glow-cyan-shadow);
-}
-
-.glow-threat {
-  box-shadow: var(--glow-threat-shadow);
-}
-
-.glow-violet {
-  box-shadow: var(--glow-violet-shadow);
-}
-
-.aurora-gradient {
-  background: linear-gradient(
-    135deg,
-    rgba(91, 76, 245, 0.14) 0%,
-    rgba(2, 132, 199, 0.14) 55%,
-    rgba(16, 185, 129, 0.1) 100%
-  );
-}
-
-.dark .aurora-gradient {
-  background: linear-gradient(
-    135deg,
-    rgba(167, 139, 250, 0.14) 0%,
-    rgba(56, 189, 248, 0.12) 55%,
-    rgba(45, 212, 191, 0.08) 100%
-  );
+/* Compositor-only purposeful motion (opt-in when reduced motion is off) */
+@media (prefers-reduced-motion: no-preference) {
+  .prism-float-slow {
+    animation: prismFloat 7s ease-in-out infinite;
+  }
+  .prism-float-delayed {
+    animation: prismFloat 8.5s ease-in-out 1.4s infinite;
+  }
+  .prism-pulse-soft {
+    animation: prismPulseSoft 3.6s ease-in-out infinite;
+  }
+  .prism-flow-dash {
+    stroke-dasharray: 8 8;
+    animation: prismFlowDash 18s linear infinite;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  .prism-float-slow,
+  .prism-float-delayed,
+  .prism-pulse-soft,
+  .prism-flow-dash {
+    animation: none;
+  }
+}
+
+@keyframes prismFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes prismPulseSoft {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes prismFlowDash {
+  to {
+    stroke-dashoffset: -160;
+  }
+}
+
+/* Visually hidden utility keeping accessible labels in the accessibility tree */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* High contrast / Windows Forced Colors support */
+@media (forced-colors: active) {
+  .prism-nav-active,
+  .prism-card,
+  .kronos-panel {
+    border: 2px solid ButtonText;
   }
 }

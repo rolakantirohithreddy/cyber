@@ -11,6 +11,7 @@ Endpoints covering:
 import hmac
 import shutil
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +69,14 @@ class LabTestStartRequest(BaseModel):
     target_port: int | None = Field(default=None, description="Optional localhost simulator port")
 
 
+class LabTerminalCommandRequest(BaseModel):
+    command: str = Field(..., min_length=1, max_length=160, description="Allowlisted kronos-lab CLI command")
+
+
+class CameraTrafficRequest(BaseModel):
+    count: int = Field(default=4, ge=1, le=20, description="Bounded benign HTTP snapshot request burst")
+
+
 class LabInternalIngestRequest(BaseModel):
     features: dict[str, float]
     metadata: dict[str, Any] = Field(default_factory=dict)
@@ -101,10 +110,17 @@ def get_lab_session_state(current_user: User = Depends(require_lab_access)) -> d
 
 
 @router.post("/lab/processes/start")
-def start_lab_device_processes(current_user: User = Depends(require_lab_access)) -> dict[str, Any]:
-    """Start the real managed Virtual IoT Device Simulator process."""
-    state = get_lab_process_manager().start_device_simulator()
-    _audit_lab_action(current_user, "lab_devices_started", target_id=state.get("session_id"))
+def start_lab_device_processes(
+    camera_only: bool = Query(default=False),
+    current_user: User = Depends(require_lab_access),
+) -> dict[str, Any]:
+    """Start the real managed Virtual IoT Device Simulator (or single Virtual Camera)."""
+    state = get_lab_process_manager().start_device_simulator(camera_only=camera_only)
+    _audit_lab_action(
+        current_user,
+        "lab_camera_started" if camera_only else "lab_devices_started",
+        target_id=state.get("session_id"),
+    )
     return state
 
 
@@ -117,11 +133,98 @@ def stop_lab_device_processes(current_user: User = Depends(require_lab_access)) 
 
 
 @router.post("/lab/processes/restart")
-def restart_lab_device_processes(current_user: User = Depends(require_lab_access)) -> dict[str, Any]:
+def restart_lab_device_processes(
+    camera_only: bool | None = Query(default=None),
+    current_user: User = Depends(require_lab_access),
+) -> dict[str, Any]:
     """Restart the Virtual IoT Device Simulator process."""
-    state = get_lab_process_manager().restart_device_simulator()
+    state = get_lab_process_manager().restart_device_simulator(camera_only=camera_only)
     _audit_lab_action(current_user, "lab_devices_restarted", target_id=state.get("session_id"))
     return state
+
+
+@router.post("/lab/camera/start")
+def start_virtual_camera(current_user: User = Depends(require_lab_access)) -> dict[str, Any]:
+    """Start the dedicated Single-Device Virtual IP Security Camera process."""
+    state = get_lab_process_manager().start_device_simulator(camera_only=True)
+    _audit_lab_action(current_user, "lab_camera_started", target_id=state.get("session_id"))
+    return state
+
+
+@router.post("/lab/camera/stop")
+def stop_virtual_camera(current_user: User = Depends(require_lab_access)) -> dict[str, Any]:
+    """Stop the Virtual IP Security Camera process."""
+    state = get_lab_process_manager().stop_device_simulator()
+    _audit_lab_action(current_user, "lab_camera_stopped", target_id=state.get("session_id"))
+    return state
+
+
+@router.post("/lab/camera/restart")
+def restart_virtual_camera(current_user: User = Depends(require_lab_access)) -> dict[str, Any]:
+    """Restart the Virtual IP Security Camera process."""
+    state = get_lab_process_manager().restart_device_simulator(camera_only=True)
+    _audit_lab_action(current_user, "lab_camera_restarted", target_id=state.get("session_id"))
+    return state
+
+
+@router.get("/lab/camera/snapshot")
+def get_virtual_camera_snapshot(current_user: User = Depends(require_lab_access)) -> dict[str, Any]:
+    """Fetch real HTTP metadata from the running Virtual IP Security Camera."""
+    return get_lab_process_manager().get_camera_snapshot()
+
+
+@router.get("/lab/camera/frame")
+def get_virtual_camera_frame(current_user: User = Depends(require_lab_access)) -> Response:
+    """Return the live SVG snapshot served directly by the Virtual IP Camera over 127.0.0.1."""
+    content, media_type = get_lab_process_manager().get_camera_frame()
+    if content is None:
+        raise HTTPException(status_code=409, detail="Virtual IP Security Camera is offline.")
+    return Response(content=content, media_type=media_type, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/lab/camera/traffic")
+def trigger_virtual_camera_traffic(
+    body: CameraTrafficRequest | None = None,
+    current_user: User = Depends(require_lab_access),
+) -> dict[str, Any]:
+    """Send bounded normal HTTP requests to the running camera and evaluate through ML pipeline."""
+    req_count = body.count if body else 4
+    try:
+        result = get_lab_process_manager().trigger_camera_normal_traffic(count=req_count)
+    except RuntimeError as err:
+        raise HTTPException(status_code=409, detail=str(err))
+    _audit_lab_action(
+        current_user,
+        "lab_camera_normal_traffic",
+        target_id="iot-cam-01",
+        details={"count": req_count},
+    )
+    return result
+
+
+@router.post("/lab/terminal/exec")
+def execute_lab_terminal_command(
+    body: LabTerminalCommandRequest,
+    request: Request,
+    current_user: User = Depends(require_lab_access),
+) -> dict[str, Any]:
+    """Execute one strictly allowlisted kronos-lab CLI command cleanly without any shell invocation."""
+    mgr = get_lab_process_manager()
+    base_url = str(request.base_url).rstrip("/")
+    result = mgr.execute_terminal_command(
+        body.command,
+        backend_url=base_url if base_url.startswith("http") else "http://127.0.0.1:8000",
+    )
+    _audit_lab_action(
+        current_user,
+        "lab_terminal_command",
+        target_id="terminal",
+        details={"command": body.command, "accepted": result.get("accepted"), "exit_code": result.get("exit_code")},
+    )
+    if not result.get("accepted"):
+        status_code = 409 if result.get("exit_code") == 409 else 400
+        raise HTTPException(status_code=status_code, detail=result)
+    return result
 
 
 @router.post("/lab/tests/start")
@@ -235,8 +338,10 @@ def ingest_internal_lab_telemetry(
         "risk_label": risk_lbl,
         "risk_score": round(risk_score, 2),
         "scenario": body.metadata.get("scenario"),
+        "selected_scenario": body.metadata.get("selected_scenario") or body.metadata.get("scenario"),
+        "device_id": body.metadata.get("device_id", "iot-cam-01"),
         "source_ip": body.metadata.get("source_ip", "127.0.0.1"),
-        "timestamp": report.get("timestamp"),
+        "timestamp": report.get("timestamp") or datetime.now(timezone.utc).isoformat(),
     }
     mgr.record_detection(result)
 

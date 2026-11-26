@@ -48,11 +48,21 @@ apiClient.interceptors.response.use(
         message = detail
       } else if (Array.isArray(detail) && detail.length > 0) {
         message = detail.map((d) => d.msg).join('; ')
+      } else if (typeof detail === 'object' && detail !== null && typeof (detail as any).error === 'string') {
+        message = (detail as any).error
       }
     } else if (error.message) {
       message = error.message
     }
 
-    return Promise.reject(new Error(message))
+    const wrapped = new Error(message) as Error & {
+      status?: number
+      data?: any
+      response?: AxiosError['response']
+    }
+    wrapped.status = error.response?.status
+    wrapped.data = error.response?.data
+    wrapped.response = error.response
+    return Promise.reject(wrapped)
   }
 )

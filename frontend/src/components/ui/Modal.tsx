@@ -1,105 +1,130 @@
-import React, { useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import React, { useEffect, useId, useRef } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/utils/cn'
 
 interface ModalProps {
   isOpen: boolean
   onClose: () => void
-  title?: string
-  subtitle?: string
+  title: string
   description?: string
   children: React.ReactNode
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
-  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
-  className?: string
+  size?: 'sm' | 'md' | 'lg' | 'xl'
+  lightDismiss?: boolean
 }
 
 export const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,
   title,
-  subtitle,
   description,
   children,
-  maxWidth = 'md',
-  size,
-  className,
+  size = 'md',
+  lightDismiss = true,
 }) => {
-  const actualSubtitle = subtitle || description
-  const effectiveMaxW = size || maxWidth
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const pressedOutsideRef = useRef(false)
+  const titleId = useId()
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose()
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    if (isOpen) {
+      if (!dialog.open) {
+        if (typeof dialog.showModal === 'function') {
+          dialog.showModal()
+        } else {
+          dialog.setAttribute('open', 'true')
+        }
+      }
+    } else if (dialog.open) {
+      if (typeof dialog.close === 'function') {
+        dialog.close()
+      } else {
+        dialog.removeAttribute('open')
       }
     }
-    if (isOpen) {
-      document.body.style.overflow = 'hidden'
-      window.addEventListener('keydown', handleKeyDown)
+  }, [isOpen])
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+
+    const handleCancel = (e: Event) => {
+      e.preventDefault()
+      onClose()
     }
+    const handleClose = () => {
+      dialog.returnValue = ''
+      if (isOpen) onClose()
+    }
+
+    dialog.addEventListener('cancel', handleCancel)
+    dialog.addEventListener('close', handleClose)
     return () => {
-      document.body.style.overflow = ''
-      window.removeEventListener('keydown', handleKeyDown)
+      dialog.removeEventListener('cancel', handleCancel)
+      dialog.removeEventListener('close', handleClose)
     }
   }, [isOpen, onClose])
 
-  const maxWStyles = {
-    sm: 'max-w-sm',
-    md: 'max-w-md',
-    lg: 'max-w-lg',
-    xl: 'max-w-xl',
-    '2xl': 'max-w-2xl',
+  if (!isOpen) return null
+
+  const sizeClasses = {
+    sm: 'max-w-md',
+    md: 'max-w-lg',
+    lg: 'max-w-2xl',
+    xl: 'max-w-4xl',
+  }
+
+  const isOutside = (e: React.PointerEvent<HTMLDialogElement>, dialog: HTMLDialogElement) => {
+    const rect = dialog.getBoundingClientRect()
+    return (
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom
+    )
   }
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            className="fixed inset-0 bg-black/55 backdrop-blur-sm"
-            onClick={onClose}
-          />
-
-          {/* Modal Panel */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            className={cn(
-              'relative w-full bg-canvas-primary border border-border-strong rounded-xl shadow-2xl overflow-hidden z-10',
-              maxWStyles[effectiveMaxW],
-              className
-            )}
-          >
-            {/* Header */}
-            {(title || actualSubtitle) && (
-              <div className="flex items-start justify-between p-5 border-b border-border-subtle/50">
-                <div>
-                  {title && <h3 className="font-display text-base font-semibold text-text-primary">{title}</h3>}
-                  {actualSubtitle && <p className="text-xs font-mono text-text-muted mt-0.5">{actualSubtitle}</p>}
-                </div>
-                <button
-                  onClick={onClose}
-                  className="text-text-muted hover:text-text-primary p-1 rounded-md hover:bg-canvas-elevated transition-colors"
-                  aria-label="Close dialog"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            {/* Content */}
-            <div className="p-5">{children}</div>
-          </motion.div>
-        </div>
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      {...(lightDismiss ? { closedby: 'any' } : {})}
+      onPointerDown={(e) => {
+        if (lightDismiss && dialogRef.current) {
+          pressedOutsideRef.current = isOutside(e, dialogRef.current)
+        }
+      }}
+      onPointerUp={(e) => {
+        if (lightDismiss && pressedOutsideRef.current && dialogRef.current && isOutside(e, dialogRef.current)) {
+          onClose()
+        }
+        pressedOutsideRef.current = false
+      }}
+      className={cn(
+        'w-[calc(100%-2rem)] rounded-[24px] bg-canvas-primary border border-border-strong shadow-prism-float p-0 text-text-primary backdrop:bg-black/50',
+        sizeClasses[size]
       )}
-    </AnimatePresence>
+    >
+      <div className="flex items-start justify-between px-6 py-5 border-b border-border-subtle gap-4">
+        <div>
+          <h1 id={titleId} className="font-display text-lg font-bold text-text-primary">
+            {title}
+          </h1>
+          {description && <p className="text-xs text-text-secondary mt-1">{description}</p>}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-canvas-secondary transition-colors shrink-0"
+          aria-label="Close modal"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="p-6 max-h-[80vh] overflow-y-auto">{children}</div>
+    </dialog>
   )
 }

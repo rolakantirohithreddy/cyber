@@ -152,7 +152,7 @@ describe('ProtectedRoute, Sidebar & Lab Visibility Tests', () => {
       expect(systemApi.getLabAvailabilityApi).toHaveBeenCalled()
     })
     expect(screen.queryByText('Developer Tools')).not.toBeInTheDocument()
-    expect(screen.queryByText('Virtual IoT Lab')).not.toBeInTheDocument()
+    expect(screen.queryByText('Virtual Camera Lab')).not.toBeInTheDocument()
   })
 
   it('keeps Developer Tools collapsed by default and reveals lab links only when expanded', async () => {
@@ -181,10 +181,10 @@ describe('ProtectedRoute, Sidebar & Lab Visibility Tests', () => {
     )
 
     const toggleBtn = await screen.findByText('Developer Tools')
-    expect(screen.queryByText('Virtual IoT Lab')).not.toBeInTheDocument()
+    expect(screen.queryByText('Virtual Camera Lab')).not.toBeInTheDocument()
 
     fireEvent.click(toggleBtn)
-    expect(screen.getByText('Virtual IoT Lab')).toBeInTheDocument()
+    expect(screen.getByText('Virtual Camera Lab')).toBeInTheDocument()
     expect(screen.getByText('Dataset Replay')).toBeInTheDocument()
     expect(screen.getByText('PCAP Analyzer')).toBeInTheDocument()
   })

@@ -1,163 +1,125 @@
 import React, { useState } from 'react'
-import { HelpCircle, Radio, History, FlaskConical } from 'lucide-react'
+import { HelpCircle, Info } from 'lucide-react'
 import { cn } from '@/utils/cn'
 
-export const GLOSSARY: Record<string, { title: string; summary: string }> = {
-  xgboost: {
-    title: 'XGBoost (Decision-Tree Detector)',
-    summary:
-      'A fast machine-learning classifier that inspects 39 statistical properties of network traffic to spot suspicious patterns.',
+export const SECURITY_GLOSSARY: Record<string, { term: string; short: string }> = {
+  confidence: {
+    term: 'Confidence',
+    short: 'How certain the machine learning model is about this prediction (0% to 100%).',
   },
   shap: {
-    title: 'TreeSHAP (Explainable AI)',
-    summary:
-      'Shows which exact network signals (like packet speed or failed connections) pushed KRONOS to flag an alert.',
-  },
-  'risk score': {
-    title: 'Risk Score (0–100)',
-    summary:
-      'A combined urgency number calculated from threat confidence, attack severity, and affected device importance.',
-  },
-  confidence: {
-    title: 'Model Confidence (%)',
-    summary:
-      'How certain the detector is that this traffic matches the identified threat type or normal benign baseline.',
-  },
-  'network flow': {
-    title: 'Network Flow',
-    summary:
-      'A summarized conversation between two devices over a few seconds — counting packets and sizes without reading private messages.',
+    term: 'SHAP Evidence',
+    short: 'TreeSHAP shows which measured traffic signals pushed KRONOS toward flagging an attack or normal traffic.',
   },
   mitigation: {
-    title: 'Mitigation (Safe Containment)',
-    summary:
-      'An analyst-approved protective step, such as blocking an abusive address, that always excludes your router and includes rollback.',
+    term: 'Mitigation',
+    short: 'Recommended defensive steps to contain a threat. Firewall isolation always asks for your confirmation and can be rolled back.',
   },
-  'agent execution': {
-    title: 'Agent Execution',
-    summary:
-      'Six small specialized software steps that gather evidence, compute risk, verify safety, and draft an incident summary.',
+  'network flow': {
+    term: 'Network Flow',
+    short: 'A group of related packets between two addresses summarized into 39 measurable behaviors.',
+  },
+  'risk score': {
+    term: 'Risk Score',
+    short: 'A 0–100 urgency score combining threat severity, model confidence, and attack volume.',
+  },
+  xgboost: {
+    term: 'Two-Stage XGBoost',
+    short: 'Stage 1 spots abnormal traffic (attack vs. normal); Stage 2 identifies the specific attack category across 33 trained classes.',
   },
   rag: {
-    title: 'RAG (Threat Knowledge Lookup)',
-    summary:
-      'Retrieval-Augmented Generation — looks up verified cybersecurity references (MITRE ATT&CK, NIST, CISA) instead of guessing.',
+    term: 'Threat Knowledge (RAG)',
+    short: 'Matches predictions against verified MITRE ATT&CK, NIST, and CISA defensive guidance.',
+  },
+  'agent execution': {
+    term: 'Six-Agent Intelligence',
+    short: 'Six specialized analysis stages that inspect evidence, score risk, check safety rules, and draft reports.',
   },
 }
 
-interface GlossaryTermProps {
-  termKey: keyof typeof GLOSSARY
+export const GlossaryTerm: React.FC<{
+  termKey: keyof typeof SECURITY_GLOSSARY | string
   label?: string
   className?: string
-}
-
-export const GlossaryTerm: React.FC<GlossaryTermProps> = ({ termKey, label, className }) => {
+}> = ({ termKey, label, className }) => {
   const [open, setOpen] = useState(false)
-  const entry = GLOSSARY[termKey]
-  if (!entry) return <span>{label || termKey}</span>
+  const entry = SECURITY_GLOSSARY[termKey.toLowerCase()]
+  if (!entry) return <span className={className}>{label || termKey}</span>
 
   return (
-    <span
-      className={cn('relative inline-flex items-center gap-1 align-middle', className)}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
+    <span className={cn('relative inline-flex items-center gap-1', className)}>
       <button
         type="button"
-        onClick={(e) => {
-          e.stopPropagation()
-          setOpen((v) => !v)
-        }}
-        onBlur={() => setOpen(false)}
-        aria-label={`Explain ${entry.title}`}
-        className="inline-flex items-center gap-1 underline decoration-dotted decoration-violet-intelligence/60 underline-offset-2 text-inherit hover:text-violet-intelligence focus:outline-none focus-visible:ring-1 focus-visible:ring-violet-intelligence rounded"
+        onClick={() => setOpen((v) => !v)}
+        onBlur={() => setTimeout(() => setOpen(false), 180)}
+        className="inline-flex items-center gap-1 text-left underline decoration-dotted decoration-violet-intelligence/50 underline-offset-4 hover:text-violet-intelligence transition-colors"
+        aria-expanded={open}
+        title={entry.short}
       >
-        <span>{label || termKey}</span>
-        <HelpCircle className="w-3 h-3 text-violet-intelligence shrink-0" />
+        <span>{label || entry.term}</span>
+        <HelpCircle className="w-3.5 h-3.5 text-violet-intelligence shrink-0" aria-hidden="true" />
       </button>
-
       {open && (
         <span
           role="tooltip"
-          className="absolute left-0 bottom-full mb-2 z-50 w-64 p-3 rounded-xl bg-canvas-primary border border-border-strong shadow-panel text-left pointer-events-none"
+          className="absolute left-0 top-full mt-2 z-50 w-72 p-3.5 rounded-2xl bg-canvas-primary border border-border-strong shadow-prism-float text-xs text-text-primary leading-relaxed font-sans"
         >
-          <span className="block text-[11px] font-display font-bold text-text-primary mb-1">
-            {entry.title}
-          </span>
-          <span className="block text-xs font-sans font-normal text-text-secondary leading-relaxed normal-case tracking-normal">
-            {entry.summary}
-          </span>
+          <span className="font-bold text-violet-intelligence block mb-1">{entry.term}</span>
+          {entry.short}
         </span>
       )}
     </span>
   )
 }
 
-interface PageIntroBannerProps {
-  title: string
-  description: React.ReactNode
-  dataKind: 'live' | 'historical' | 'simulated' | 'mixed'
-  nextAction?: string
-  safetyNote?: string
-  children?: React.ReactNode
+export type DataOriginKind = 'live' | 'simulated' | 'historical' | 'mixed'
+
+const ORIGIN_STYLES: Record<DataOriginKind, { label: string; cls: string }> = {
+  live: { label: 'Live Telemetry', cls: 'bg-prism-mint/16 text-emerald-signal border-prism-mint/40' },
+  simulated: { label: 'Controlled Lab', cls: 'bg-prism-violet/14 text-violet-intelligence border-prism-violet/35' },
+  historical: { label: 'Stored Records', cls: 'bg-prism-blue/14 text-blue-info border-prism-blue/35' },
+  mixed: { label: 'Live + Stored', cls: 'bg-canvas-secondary text-text-secondary border-border-subtle' },
 }
 
-export const PageIntroBanner: React.FC<PageIntroBannerProps> = ({
-  title,
-  description,
-  dataKind,
-  nextAction,
-  safetyNote,
-  children,
-}) => {
-  const badgeMap = {
-    live: {
-      label: 'Live Data',
-      icon: Radio,
-      cls: 'bg-emerald-signal/10 text-emerald-signal border-emerald-signal/30',
-    },
-    historical: {
-      label: 'Recorded History',
-      icon: History,
-      cls: 'bg-violet-intelligence/10 text-violet-intelligence border-violet-intelligence/30',
-    },
-    simulated: {
-      label: 'Controlled Lab / Simulation',
-      icon: FlaskConical,
-      cls: 'bg-amber-warning/10 text-amber-warning border-amber-warning/30',
-    },
-    mixed: {
-      label: 'Live & Historical',
-      icon: Radio,
-      cls: 'bg-cyan-electric/10 text-cyan-electric border-cyan-electric/30',
-    },
-  }
-
-  const badge = badgeMap[dataKind]
-  const Icon = badge.icon
+export const PageIntroBanner: React.FC<{
+  title: string
+  description: React.ReactNode
+  nextAction?: string
+  dataKind?: DataOriginKind
+  safetyNote?: string
+  children?: React.ReactNode
+  className?: string
+}> = ({ title, description, nextAction, dataKind, safetyNote, children, className }) => {
+  const origin = dataKind ? ORIGIN_STYLES[dataKind] : null
 
   return (
-    <div className="rounded-xl border border-border-subtle bg-canvas-primary/90 shadow-panel px-5 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-      <div className="space-y-1.5 max-w-3xl">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="font-display text-sm font-semibold text-text-primary">{title}</h2>
-          <span
-            className={cn(
-              'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-medium',
-              badge.cls
-            )}
-          >
-            <Icon className="w-3 h-3" />
-            {badge.label}
-          </span>
+    <div
+      className={cn(
+        'rounded-[20px] border border-border-subtle bg-canvas-primary px-5 py-4 shadow-prism-card flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4',
+        className
+      )}
+    >
+      <div className="space-y-1.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-7 h-7 rounded-xl bg-prism-violet/12 flex items-center justify-center text-violet-intelligence shrink-0">
+            <Info className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <h2 className="font-display text-base sm:text-lg font-bold text-text-primary">{title}</h2>
+          {origin && (
+            <span className={cn('text-[11px] font-semibold px-2.5 py-0.5 rounded-full border', origin.cls)}>
+              {origin.label}
+            </span>
+          )}
           {safetyNote && (
-            <span className="text-[11px] text-text-muted font-medium">· {safetyNote}</span>
+            <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-canvas-secondary border border-border-subtle text-text-secondary">
+              {safetyNote}
+            </span>
           )}
         </div>
-        <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">{description}</p>
+        <p className="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-4xl">{description}</p>
         {nextAction && (
-          <p className="text-xs text-violet-intelligence font-medium">
-            Next step: <span className="text-text-secondary font-normal">{nextAction}</span>
+          <p className="text-xs text-violet-intelligence font-semibold">
+            Next step: <span className="font-medium text-text-secondary">{nextAction}</span>
           </p>
         )}
       </div>

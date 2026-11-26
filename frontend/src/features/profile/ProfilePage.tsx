@@ -1,187 +1,176 @@
 import React, { useEffect, useState } from 'react'
-import { KeyRound, ShieldCheck, User as UserIcon, Save, CheckCircle2 } from 'lucide-react'
-import { Card } from '@/components/ui/Card'
-import { Button } from '@/components/ui/Button'
+import { useMutation } from '@tanstack/react-query'
+import { User as UserIcon, KeyRound, CheckCircle2, Eye, EyeOff } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { changePasswordApi, getProfileApi, updateProfileApi } from '@/services/api/auth'
 import { useAuthStore } from '@/stores/authStore'
+import { changePasswordApi, updateProfileApi } from '@/services/api/auth'
 import { useNotificationStore } from '@/stores/notificationStore'
+import { formatTimestamp } from '@/utils/formatters'
 
 export const ProfilePage: React.FC = () => {
   const { user, checkAuth } = useAuthStore()
-  const { addToast } = useNotificationStore()
+  const addToast = useNotificationStore((s) => s.addToast)
 
   const [fullName, setFullName] = useState(user?.full_name || '')
-  const [savingProfile, setSavingProfile] = useState(false)
-
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [changingPw, setChangingPw] = useState(false)
+  const [showPasswords, setShowPasswords] = useState(false)
 
   useEffect(() => {
-    getProfileApi()
-      .then((profile) => {
-        setFullName(profile.full_name || '')
-      })
-      .catch(() => {})
-  }, [])
+    if (user?.full_name !== undefined) {
+      setFullName(user.full_name || '')
+    }
+  }, [user])
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSavingProfile(true)
-    try {
-      const updated = await updateProfileApi({ full_name: fullName.trim() || null })
-      localStorage.setItem('kronos-user', JSON.stringify(updated))
-      await checkAuth()
-      addToast({ title: 'Profile Updated', message: 'Account details saved successfully.', type: 'success' })
-    } catch (err: any) {
+  const profileMutation = useMutation({
+    mutationFn: () => updateProfileApi({ full_name: fullName.trim() || null }),
+    onSuccess: () => {
+      checkAuth()
+      addToast({ type: 'success', title: 'Profile Updated', message: 'Display name saved cleanly.' })
+    },
+    onError: (err: any) => {
       addToast({
-        title: 'Update Failed',
-        message: err?.response?.data?.detail || err.message || 'Unable to update profile.',
         type: 'danger',
+        title: 'Update Failed',
+        message: err?.response?.data?.detail || 'Unable to save profile.',
       })
-    } finally {
-      setSavingProfile(false)
-    }
-  }
+    },
+  })
 
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (newPassword.length < 8) {
-      addToast({ title: 'Weak Password', message: 'New password must be at least 8 characters.', type: 'warning' })
-      return
-    }
-    if (newPassword !== confirmPassword) {
-      addToast({ title: 'Mismatch', message: 'New passwords do not match.', type: 'warning' })
-      return
-    }
-    setChangingPw(true)
-    try {
-      await changePasswordApi(currentPassword, newPassword, confirmPassword)
+  const passwordMutation = useMutation({
+    mutationFn: () => changePasswordApi(currentPassword, newPassword, confirmPassword),
+    onSuccess: (res) => {
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
-      addToast({ title: 'Password Updated', message: 'Your account password has been changed.', type: 'success' })
-    } catch (err: any) {
+      addToast({ type: 'success', title: 'Password Changed', message: res.message || 'Password updated.' })
+    },
+    onError: (err: any) => {
       addToast({
-        title: 'Password Change Failed',
-        message: err?.response?.data?.detail || err.message || 'Unable to change password.',
         type: 'danger',
+        title: 'Password Error',
+        message: err?.response?.data?.detail || 'Verify your current password and confirm matching 8+ chars.',
       })
-    } finally {
-      setChangingPw(false)
-    }
-  }
+    },
+  })
 
   return (
-    <div className="space-y-6 max-w-4xl">
-      <div>
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-xs uppercase tracking-widest text-aurora-cyan">
-            Account
-          </span>
-          <span className="text-text-tertiary">/</span>
-          <span className="text-xs text-text-secondary">Operator Profile</span>
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight text-text-primary font-display flex items-center gap-3 mt-1">
-          <UserIcon className="w-6 h-6 text-aurora-cyan" />
-          User Profile &amp; Credentials
-        </h1>
-        <p className="text-sm text-text-secondary mt-1">
-          Manage your identity details, verification posture, and account password
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-border-subtle pb-3">
-            <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-status-safe" />
-              Identity &amp; Role
-            </h2>
-            <Badge variant="info" className="font-mono uppercase text-[10px]">
-              {user?.role || 'analyst'}
-            </Badge>
+    <div className="max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <UserIcon className="w-4 h-4 text-violet-intelligence" />
+            Operator Identity
+          </CardTitle>
+          <Badge variant="emerald">
+            {user?.is_verified ? 'Verified Account' : 'Unverified'}
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="p-4 rounded-2xl bg-canvas-secondary border border-border-subtle space-y-2 text-xs sm:text-sm">
+            <div className="flex justify-between">
+              <span className="text-text-secondary">Email</span>
+              <span className="font-mono font-semibold text-text-primary">{user?.email}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-text-secondary">Access Role</span>
+              <span className="capitalize font-bold text-violet-intelligence">{user?.role}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-text-secondary">Member Since</span>
+              <span className="text-text-primary">{formatTimestamp(user?.created_at)}</span>
+            </div>
           </div>
 
-          <form onSubmit={handleSaveProfile} className="space-y-4 text-xs">
-            <div>
-              <label className="block font-mono text-text-secondary mb-1">Email Address</label>
-              <Input value={user?.email || ''} disabled readOnly className="opacity-75 font-mono" />
-            </div>
+          <Input
+            label="Display Name"
+            placeholder="Your name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+          />
 
-            <div>
-              <label className="block font-mono text-text-secondary mb-1">Display Name</label>
-              <Input
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Enter full name"
-              />
-            </div>
+          <Button
+            variant="primary"
+            isLoading={profileMutation.isPending}
+            onClick={() => profileMutation.mutate()}
+            leftIcon={<CheckCircle2 className="w-4 h-4" />}
+          >
+            Save Profile
+          </Button>
+        </CardContent>
+      </Card>
 
-            <div className="flex items-center justify-between p-3 rounded-lg bg-canvas-elevated border border-border-subtle">
-              <span className="font-mono text-text-secondary">Email Verification</span>
-              <span className="flex items-center gap-1.5 font-mono text-status-safe font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                {user?.is_verified ? 'Verified' : 'Pending'}
-              </span>
-            </div>
-
-            <Button type="submit" variant="primary" size="sm" disabled={savingProfile} icon={<Save className="w-3.5 h-3.5" />}>
-              {savingProfile ? 'Saving...' : 'Save Profile'}
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <KeyRound className="w-4 h-4 text-prism-mint" />
+            Update Password
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (newPassword !== confirmPassword) {
+                addToast({ type: 'warning', title: 'Mismatch', message: 'New password confirmation does not match.' })
+                return
+              }
+              passwordMutation.mutate()
+            }}
+            className="space-y-4"
+          >
+            <Input
+              type={showPasswords ? 'text' : 'password'}
+              label="Current Password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              required
+              rightIcon={
+                <button
+                  type="button"
+                  onClick={() => setShowPasswords((v) => !v)}
+                  aria-label={showPasswords ? 'Hide passwords' : 'Show passwords'}
+                  className="p-1 text-text-muted hover:text-text-primary"
+                >
+                  {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              }
+            />
+            <Input
+              type={showPasswords ? 'text' : 'password'}
+              label="New Password (8+ chars)"
+              autoComplete="new-password"
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+            />
+            <Input
+              type={showPasswords ? 'text' : 'password'}
+              label="Confirm New Password"
+              autoComplete="new-password"
+              minLength={8}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              className="w-full"
+              isLoading={passwordMutation.isPending}
+            >
+              Change Password
             </Button>
           </form>
-        </Card>
-
-        <Card className="p-6 space-y-5">
-          <div className="flex items-center justify-between border-b border-border-subtle pb-3">
-            <h2 className="text-sm font-semibold text-text-primary flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-aurora-amber" />
-              Update Password
-            </h2>
-            <Badge variant="outline" className="font-mono text-[10px]">Min 8 chars</Badge>
-          </div>
-
-          <form onSubmit={handleChangePassword} className="space-y-4 text-xs">
-            <div>
-              <label className="block font-mono text-text-secondary mb-1">Current Password</label>
-              <Input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-              />
-            </div>
-            <div>
-              <label className="block font-mono text-text-secondary mb-1">New Password</label>
-              <Input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                minLength={8}
-                required
-              />
-            </div>
-            <div>
-              <label className="block font-mono text-text-secondary mb-1">Confirm New Password</label>
-              <Input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                minLength={8}
-                required
-              />
-            </div>
-            <Button type="submit" variant="secondary" size="sm" disabled={changingPw}>
-              {changingPw ? 'Updating...' : 'Change Password'}
-            </Button>
-          </form>
-        </Card>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
-
 export default ProfilePage

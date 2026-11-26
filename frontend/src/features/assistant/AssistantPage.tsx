@@ -1,14 +1,9 @@
-import React, { useEffect, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  Bot,
-  Send,
-  Plus,
-  Trash2,
-  AlertTriangle,
-  Sparkles,
-  RefreshCw,
-} from 'lucide-react'
+import React, { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Bot, Plus, Send, Trash2, Sparkles } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import {
   askAssistantApi,
   createAssistantConversationApi,
@@ -17,31 +12,17 @@ import {
   getAssistantProviderStatusApi,
   listAssistantConversationsApi,
 } from '@/services/api/assistant'
-import { Card } from '@/components/ui/Card'
-import { Button } from '@/components/ui/Button'
-import { Badge } from '@/components/ui/Badge'
-
-const QUICK_PROMPTS = [
-  'Summarize recent high-risk attacks and mitigation status.',
-  'Why was the last incident classified as an attack?',
-  'Explain how TreeSHAP feature contributions work.',
-  'Is the default gateway protected against firewall isolation?',
-]
+import { cn } from '@/utils/cn'
 
 export const AssistantPage: React.FC = () => {
   const queryClient = useQueryClient()
-  const [selectedConvId, setSelectedConvId] = useState<string | undefined>(undefined)
-  const [inputValue, setInputValue] = useState('')
-  const [localMessages, setLocalMessages] = useState<
-    Array<{ id: string; sender: 'user' | 'assistant'; content: string; provider?: string; sources?: string[] }>
-  >([])
-  const [sending, setSending] = useState(false)
-  const [lastError, setLastError] = useState<string | null>(null)
+  const [selectedConvId, setSelectedConvId] = useState<string | null>(null)
+  const [input, setInput] = useState('')
+  const [localMessages, setLocalMessages] = useState<Array<{ sender: string; content: string }>>([])
 
-  const { data: providerStatus } = useQuery({
-    queryKey: ['assistant-provider-status'],
+  const { data: provider } = useQuery({
+    queryKey: ['assistant-provider'],
     queryFn: getAssistantProviderStatusApi,
-    refetchInterval: 15000,
   })
 
   const { data: conversations = [] } = useQuery({
@@ -49,26 +30,14 @@ export const AssistantPage: React.FC = () => {
     queryFn: listAssistantConversationsApi,
   })
 
-  const { data: activeConvData } = useQuery({
+  const { data: activeConv } = useQuery({
     queryKey: ['assistant-conversation', selectedConvId],
     queryFn: () => getAssistantConversationApi(selectedConvId!),
     enabled: Boolean(selectedConvId),
   })
 
-  useEffect(() => {
-    if (activeConvData?.messages) {
-      setLocalMessages(
-        activeConvData.messages.map((m) => ({
-          id: String(m.id),
-          sender: m.sender === 'user' ? 'user' : 'assistant',
-          content: m.content,
-        }))
-      )
-    }
-  }, [activeConvData])
-
   const createConvMutation = useMutation({
-    mutationFn: () => createAssistantConversationApi(),
+    mutationFn: createAssistantConversationApi,
     onSuccess: (conv) => {
       setSelectedConvId(conv.id)
       setLocalMessages([])
@@ -80,231 +49,184 @@ export const AssistantPage: React.FC = () => {
     mutationFn: (id: string) => deleteAssistantConversationApi(id),
     onSuccess: (_, id) => {
       if (selectedConvId === id) {
-        setSelectedConvId(undefined)
+        setSelectedConvId(null)
         setLocalMessages([])
       }
       queryClient.invalidateQueries({ queryKey: ['assistant-conversations'] })
     },
   })
 
-  const sendMessage = async (textOverride?: string) => {
-    const trimmed = (textOverride ?? inputValue).trim()
-    if (!trimmed || sending) return
-    if (!textOverride) setInputValue('')
-    setLastError(null)
-    setSending(true)
-
-    setLocalMessages((prev) => [
-      ...prev,
-      { id: `u-${Date.now()}`, sender: 'user', content: trimmed },
-    ])
-
-    try {
-      const res = await askAssistantApi({
-        message: trimmed,
-        conversation_id: selectedConvId,
-        history: localMessages.slice(-8).map((m) => ({
-          role: m.sender === 'user' ? 'user' : 'model',
-          content: m.content,
-        })),
-        context: { current_page: '/app/assistant' },
-      })
-
-      if (res.conversation_id && res.conversation_id !== selectedConvId) {
-        setSelectedConvId(res.conversation_id)
-        queryClient.invalidateQueries({ queryKey: ['assistant-conversations'] })
+  const askMutation = useMutation({
+    mutationFn: (msg: string) =>
+      askAssistantApi({ message: msg, conversation_id: selectedConvId || undefined }),
+    onSuccess: (res) => {
+      if (res.conversation_id) setSelectedConvId(res.conversation_id)
+      setLocalMessages((prev) => [...prev, { sender: 'assistant', content: res.response }])
+      queryClient.invalidateQueries({ queryKey: ['assistant-conversations'] })
+      if (res.conversation_id) {
+        queryClient.invalidateQueries({ queryKey: ['assistant-conversation', res.conversation_id] })
       }
+    },
+  })
 
-      setLocalMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          sender: 'assistant',
-          content: res.response || res.reply,
-          provider: res.provider,
-          sources: res.sources,
-        },
-      ])
-    } catch (err: any) {
-      const msg = err?.response?.data?.detail || err?.message || 'Failed to contact assistant API.'
-      setLastError(msg)
-    } finally {
-      setSending(false)
-    }
+  const isGeminiReady =
+    provider?.provider === 'google_gemini' && provider?.status === 'ready' && !provider?.last_error
+
+  const renderedMessages =
+    selectedConvId && activeConv?.messages?.length ? activeConv.messages : localMessages
+
+  const submitPrompt = (text: string) => {
+    const clean = text.trim()
+    if (!clean || askMutation.isPending) return
+    setLocalMessages((prev) => [...prev, { sender: 'user', content: clean }])
+    setInput('')
+    askMutation.mutate(clean)
   }
 
-  const usingGemini = providerStatus?.provider === 'google_gemini' && !providerStatus?.last_error
-
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs uppercase tracking-widest text-aurora-cyan">
-              AI Intelligence
-            </span>
-            <span className="text-text-tertiary">/</span>
-            <span className="text-xs text-text-secondary">SOC Co-Pilot Workspace</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-text-primary font-display flex items-center gap-3 mt-1">
-            <Bot className="w-6 h-6 text-aurora-violet" />
-            KRONOS AI SOC Assistant
-          </h1>
-          <p className="text-sm text-text-secondary mt-1">
-            Grounded cybersecurity investigation assistant backed by SQLite incident telemetry and MITRE ATT&amp;CK intelligence
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Badge variant={usingGemini ? 'success' : 'warning'} className="font-mono text-xs">
-            {usingGemini
-              ? `Gemini (${providerStatus?.model})`
-              : 'Offline Grounded Engine'}
-          </Badge>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <Card className="lg:col-span-4 xl:col-span-3">
+        <CardHeader>
+          <CardTitle>Conversations</CardTitle>
           <Button
             size="sm"
             variant="primary"
             onClick={() => createConvMutation.mutate()}
-            icon={<Plus className="w-3.5 h-3.5" />}
+            leftIcon={<Plus className="w-3.5 h-3.5" />}
           >
-            New Session
+            New
           </Button>
-        </div>
-      </div>
-
-      {providerStatus?.last_error && (
-        <Card className="p-3 border border-aurora-amber/40 bg-aurora-amber/10 text-xs text-aurora-amber flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{providerStatus.last_error}</span>
-        </Card>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Session Sidebar */}
-        <Card className="lg:col-span-4 p-4 space-y-3 h-[560px] flex flex-col">
-          <h2 className="text-xs font-mono uppercase tracking-wider text-text-secondary">
-            Saved Consultations ({conversations.length})
-          </h2>
-          <div className="flex-1 overflow-y-auto space-y-2">
-            {conversations.length === 0 ? (
-              <p className="text-xs text-text-tertiary font-mono py-4 text-center">
-                Start a prompt to create a saved session.
-              </p>
-            ) : (
-              conversations.map((conv) => (
-                <div
-                  key={conv.id}
-                  className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                    selectedConvId === conv.id
-                      ? 'bg-aurora-cyan/10 border-aurora-cyan/40 text-text-primary'
-                      : 'bg-canvas-elevated border-border-subtle text-text-secondary hover:text-text-primary'
-                  }`}
-                  onClick={() => setSelectedConvId(conv.id)}
-                >
-                  <span className="truncate font-medium">{conv.title || 'SOC Session'}</span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      deleteConvMutation.mutate(conv.id)
-                    }}
-                    className="p-1 rounded hover:bg-canvas-hover text-text-tertiary hover:text-crimson-threat"
-                    title="Delete session"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+        </CardHeader>
+        <CardContent className="p-4 space-y-2 max-h-[580px] overflow-y-auto">
+          {conversations.length === 0 ? (
+            <p className="text-xs text-text-secondary text-center py-6">
+              Start a conversation to ask about incidents, SHAP features, or device hardening.
+            </p>
+          ) : (
+            conversations.map((c) => (
+              <div
+                key={c.id}
+                className={cn(
+                  'p-3 rounded-2xl border flex items-center justify-between gap-2 cursor-pointer transition-colors',
+                  selectedConvId === c.id
+                    ? 'bg-prism-violet/10 border-prism-violet'
+                    : 'bg-canvas-secondary/60 border-border-subtle hover:bg-canvas-secondary'
+                )}
+                onClick={() => {
+                  setLocalMessages([])
+                  setSelectedConvId(c.id)
+                }}
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-text-primary truncate">{c.title}</p>
+                  <p className="text-[11px] text-text-muted">{c.message_count} messages</p>
                 </div>
-              ))
-            )}
-          </div>
-        </Card>
+                <button
+                  type="button"
+                  aria-label="Delete conversation"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    deleteConvMutation.mutate(c.id)
+                  }}
+                  className="p-1.5 rounded-lg text-text-muted hover:text-crimson-threat"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
 
-        {/* Conversation Window */}
-        <Card className="lg:col-span-8 p-4 h-[560px] flex flex-col">
-          <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-            {localMessages.length === 0 ? (
-              <div className="py-10 text-center space-y-4">
-                <p className="text-xs text-text-secondary">
-                  Ask KRONOS about specific incidents, attacker IPs, firewall containment, or MITRE ATT&amp;CK mappings.
+      <Card className="lg:col-span-8 xl:col-span-9 flex flex-col min-h-[580px]">
+        <CardHeader className="flex-wrap">
+          <div className="flex items-center gap-2.5">
+            <Bot className="w-5 h-5 text-violet-intelligence" />
+            <CardTitle>KRONOS Security Intelligence Assistant</CardTitle>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Badge variant={isGeminiReady ? 'emerald' : 'warning'}>
+              {isGeminiReady ? `Gemini (${provider?.model})` : 'Offline SOC Fallback'}
+            </Badge>
+          </div>
+        </CardHeader>
+
+        {provider?.last_error && (
+          <div className="mx-5 mt-4 p-3 rounded-2xl bg-prism-peach/18 border border-prism-peach/45 text-xs text-amber-warning">
+            Provider Note: {provider.last_error} — Answers use verified local KRONOS incident and MITRE knowledge.
+          </div>
+        )}
+
+        <CardContent className="flex-1 flex flex-col justify-between gap-4">
+          <div className="flex-1 overflow-y-auto space-y-3 py-2 max-h-[400px]">
+            {renderedMessages.length === 0 ? (
+              <div className="p-8 text-center space-y-4">
+                <Sparkles className="w-8 h-8 text-violet-intelligence mx-auto" />
+                <p className="font-display text-base font-bold text-text-primary">
+                  Ask anything about your network security state
                 </p>
                 <div className="flex flex-wrap justify-center gap-2">
-                  {QUICK_PROMPTS.map((q) => (
+                  {[
+                    'Summarize all recent threats clearly',
+                    'Explain TreeSHAP and how Two-Stage XGBoost works',
+                    'What steps should I take after a SYN Flood alert?',
+                  ].map((sample) => (
                     <button
-                      key={q}
+                      key={sample}
                       type="button"
-                      onClick={() => sendMessage(q)}
-                      className="px-3 py-1.5 rounded-lg bg-canvas-elevated hover:bg-canvas-hover border border-border-subtle text-xs text-text-secondary hover:text-text-primary"
+                      onClick={() => submitPrompt(sample)}
+                      className="px-3.5 py-2 rounded-2xl bg-canvas-secondary hover:bg-canvas-elevated border border-border-subtle text-xs font-medium text-text-primary transition-colors"
                     >
-                      {q}
+                      {sample}
                     </button>
                   ))}
                 </div>
               </div>
             ) : (
-              localMessages.map((m) => (
-                <div key={m.id} className={`flex flex-col ${m.sender === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div
-                    className={`p-3 rounded-xl max-w-[85%] text-xs leading-relaxed whitespace-pre-wrap ${
-                      m.sender === 'user'
-                        ? 'bg-aurora-cyan text-white'
-                        : 'bg-canvas-elevated border border-border-subtle text-text-primary'
-                    }`}
-                  >
-                    {m.content}
-                    {m.sources && m.sources.length > 0 && (
-                      <div className="mt-2 pt-2 border-t border-border-subtle flex flex-wrap gap-1">
-                        {m.sources.map((s) => (
-                          <span key={s} className="px-1.5 py-0.5 rounded bg-canvas-primary border border-border-subtle font-mono text-[10px] text-aurora-cyan">
-                            {s}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+              renderedMessages.map((m, idx) => (
+                <div
+                  key={idx}
+                  className={cn(
+                    'p-4 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap',
+                    m.sender === 'user'
+                      ? 'ml-auto max-w-xl kronos-btn-primary text-white'
+                      : 'mr-auto max-w-2xl bg-canvas-secondary border border-border-subtle text-text-primary'
+                  )}
+                >
+                  {m.content}
                 </div>
               ))
-            )}
-
-            {sending && (
-              <div className="flex items-center gap-2 text-xs font-mono text-text-secondary">
-                <Sparkles className="w-4 h-4 text-aurora-cyan animate-spin" />
-                <span>Generating grounded analysis...</span>
-              </div>
-            )}
-
-            {lastError && (
-              <div className="p-3 rounded-lg bg-crimson-threat/10 border border-crimson-threat/30 text-xs text-crimson-threat flex items-center justify-between gap-2">
-                <span>{lastError}</span>
-                <Button size="sm" variant="outline" icon={<RefreshCw className="w-3 h-3" />} onClick={() => sendMessage()}>
-                  Retry
-                </Button>
-              </div>
             )}
           </div>
 
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              sendMessage()
+              submitPrompt(input)
             }}
-            className="pt-3 mt-3 border-t border-border-subtle flex items-center gap-2"
+            className="flex gap-2.5 pt-3 border-t border-border-subtle"
           >
             <input
               type="text"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Ask about an incident ID, IP address, TreeSHAP feature, or MITRE technique..."
-              disabled={sending}
-              className="flex-1 bg-canvas-primary border border-border-default rounded-xl px-3.5 py-2 text-xs text-text-primary placeholder-text-tertiary focus:outline-none focus:border-aurora-cyan"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask about detected threats, MITRE IDs, or remediation..."
+              className="flex-1 px-4 py-3 rounded-2xl bg-canvas-secondary border border-border-subtle text-sm text-text-primary focus:outline-none focus:border-prism-violet"
             />
-            <Button type="submit" variant="primary" size="sm" disabled={!inputValue.trim() || sending}>
-              <Send className="w-3.5 h-3.5" />
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              isLoading={askMutation.isPending}
+              rightIcon={<Send className="w-4 h-4" />}
+            >
+              Send
             </Button>
           </form>
-        </Card>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }
-
 export default AssistantPage

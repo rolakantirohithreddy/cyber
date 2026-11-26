@@ -44,5 +44,18 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 }
 
+// Mock IntersectionObserver for framer-motion whileInView in JSDOM
+global.IntersectionObserver = class IntersectionObserver {
+  root = null
+  rootMargin = ''
+  thresholds = []
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return []
+  }
+} as any
+
 // Mock scrollIntoView
 window.HTMLElement.prototype.scrollIntoView = () => {}

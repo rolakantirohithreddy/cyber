@@ -1,103 +1,242 @@
-import React, { useState, useEffect } from 'react'
-import { Outlet } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { Outlet, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Sidebar } from './Sidebar'
 import { TopCommandBar } from './TopCommandBar'
-import { CommandPalette } from './CommandPalette'
 import { NotificationCenter } from './NotificationCenter'
+import { CommandPalette } from './CommandPalette'
 import { FloatingAssistant } from '@/features/assistant/FloatingAssistant'
-import { realtimeManager } from '@/services/realtime/eventManager'
-import { useQueryClient } from '@tanstack/react-query'
 import { useNotificationStore } from '@/stores/notificationStore'
+import { useAuthStore } from '@/stores/authStore'
 import { getNotificationsApi } from '@/services/api/system'
+import { realtimeManager } from '@/services/realtime/eventManager'
+import { formatPercent, formatTimeOnly } from '@/utils/formatters'
+import { X, ArrowRight, ShieldAlert, CheckCircle2, AlertTriangle, Info } from 'lucide-react'
+import { cn } from '@/utils/cn'
 
 export const AppShell: React.FC = () => {
-  const [collapsed, setCollapsed] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
-  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { addNotification, syncFromBackend } = useNotificationStore()
+  const { token } = useAuthStore()
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [commandOpen, setCommandOpen] = useState(false)
 
-  useEffect(() => {
-    getNotificationsApi(40)
-      .then((records) => syncFromBackend(records))
-      .catch(() => {})
-  }, [syncFromBackend])
+  const { toasts, removeToast, syncFromBackend, addNotification, addToast } =
+    useNotificationStore()
 
+  // Ctrl+K / Cmd+K global quick jump
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        setCommandPaletteOpen((prev) => !prev)
+        setCommandOpen((prev) => !prev)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  // Sync persistent notifications + subscribe to real-time SSE threat stream
   useEffect(() => {
-    const unsubscribe = realtimeManager.subscribe('all', (event) => {
-      if (event.event_type === 'incident') {
-        queryClient.invalidateQueries({ queryKey: ['incidents'] })
-        queryClient.invalidateQueries({ queryKey: ['traffic-timeline'] })
-        queryClient.invalidateQueries({ queryKey: ['traffic-analytics'] })
-        queryClient.invalidateQueries({ queryKey: ['persistent-notifications'] })
+    if (!token) return
+    let active = true
 
-        const incId = event.data?.incident_id ?? event.data?.id
-        addNotification({
-          incidentId: incId,
-          title: `Threat Detected: ${event.data?.attack_type || 'Attack Flow'}`,
-          message: `Source: ${event.data?.source_ip || 'Unknown'} | Risk: ${event.data?.risk_label || 'High'} (${Math.round(Number(event.data?.risk_score || 0))}/100)`,
-          level: Number(event.data?.risk_score || 0) >= 80 ? 'critical' : 'warning',
-          link: incId ? `/app/incidents/${incId}` : undefined,
-        })
-      } else if (event.event_type === 'mitigation') {
-        queryClient.invalidateQueries({ queryKey: ['incidents'] })
-        queryClient.invalidateQueries({ queryKey: ['audit-logs'] })
-        addNotification({
-          title: event.raw_event_type === 'mitigation_rolled_back' ? 'Mitigation Rolled Back' : 'Mitigation Applied',
-          message: `Target: ${event.data?.source_ip || event.data?.target || 'endpoint'}`,
-          level: 'success',
-        })
-      } else if (event.event_type === 'traffic') {
-        queryClient.invalidateQueries({ queryKey: ['traffic-timeline'] })
-        queryClient.invalidateQueries({ queryKey: ['monitoring-status'] })
-      } else if (event.event_type === 'lab_status') {
-        queryClient.invalidateQueries({ queryKey: ['lab-session'] })
-      } else if (event.event_type === 'replay_progress' || event.event_type === 'replay_status') {
-        queryClient.invalidateQueries({ queryKey: ['replay-status'] })
-      }
+    getNotificationsApi(60)
+      .then((records) => {
+        if (active && Array.isArray(records)) {
+          syncFromBackend(records)
+        }
+      })
+      .catch(() => {})
+
+    const unsubIncident = realtimeManager.subscribe('incident', (evt) => {
+      const payload = evt.data || {}
+      const incId = payload.id ?? payload.incident_id ?? null
+      const attackType = payload.attack_type || payload.prediction || 'Security Threat'
+      const riskLabel = payload.risk_label || 'High'
+      const conf = typeof payload.confidence === 'number' ? payload.confidence : undefined
+      const sourceIp = payload.source_ip || 'Unknown source'
+      const sourceOrigin = payload.source || 'live'
+      const timestamp = payload.timestamp || evt.timestamp
+
+      const level =
+        riskLabel.toLowerCase() === 'critical' || riskLabel.toLowerCase() === 'high'
+          ? 'critical'
+          : riskLabel.toLowerCase() === 'medium'
+          ? 'warning'
+          : 'info'
+
+      addNotification({
+        incidentId: incId,
+        title: `${riskLabel} Threat: ${attackType}`,
+        message: `Source: ${sourceIp} • Confidence ${conf !== undefined ? formatPercent(conf) : '—'} • Origin: ${sourceOrigin}`,
+        level,
+        severityLabel: riskLabel,
+        attackType,
+        sourceIp,
+        confidence: conf,
+        source: sourceOrigin,
+        timestamp,
+        link: incId ? `/app/incidents/${incId}` : '/app/incidents',
+      })
+
+      addToast({
+        type: level === 'critical' ? 'danger' : level === 'warning' ? 'warning' : 'info',
+        title: `${riskLabel} Threat Detected: ${attackType}`,
+        message: `Affected device/source: ${sourceIp}`,
+        attackType,
+        sourceIp,
+        confidence: conf,
+        severityLabel: riskLabel,
+        source: sourceOrigin,
+        timestamp,
+        incidentId: incId,
+        link: incId ? `/app/incidents/${incId}` : '/app/incidents',
+      })
+
+      queryClient.invalidateQueries({ queryKey: ['incidents'] })
+      queryClient.invalidateQueries({ queryKey: ['traffic-analytics'] })
+      queryClient.invalidateQueries({ queryKey: ['traffic-timeline'] })
+      queryClient.invalidateQueries({ queryKey: ['monitoring-status'] })
+    })
+
+    const unsubMitigation = realtimeManager.subscribe('mitigation', () => {
+      queryClient.invalidateQueries({ queryKey: ['incidents'] })
+      queryClient.invalidateQueries({ queryKey: ['traffic-analytics'] })
     })
 
     return () => {
-      unsubscribe()
+      active = false
+      unsubIncident()
+      unsubMitigation()
     }
-  }, [queryClient, addNotification])
+  }, [token, syncFromBackend, addNotification, addToast, queryClient])
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-canvas">
+    <div className="min-h-screen flex bg-canvas text-text-primary">
       <Sidebar
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed(!collapsed)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
+      <div className="flex-1 flex flex-col min-w-0">
         <TopCommandBar
-          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-          onToggleNotifications={() => setNotificationsOpen(true)}
+          onOpenCommandPalette={() => setCommandOpen(true)}
+          onOpenNotifications={() => setNotificationsOpen(true)}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 bg-canvas">
+        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8 sm:py-7 max-w-[1600px] w-full mx-auto">
           <Outlet />
         </main>
       </div>
 
-      <CommandPalette isOpen={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
-      <NotificationCenter isOpen={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
+      {/* Real-time Notification Slide-over & Command Search */}
+      <NotificationCenter
+        isOpen={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+      />
+      <CommandPalette isOpen={commandOpen} onClose={() => setCommandOpen(false)} />
+
+      {/* Persistent Floating AI SOC Assistant */}
       <FloatingAssistant />
+
+      {/* Live Threat & Action Toast Alerts */}
+      {toasts.length > 0 && (
+        <div
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"
+        >
+          {toasts.map((toast) => {
+            const ToastIcon =
+              toast.type === 'danger'
+                ? ShieldAlert
+                : toast.type === 'warning'
+                ? AlertTriangle
+                : toast.type === 'success'
+                ? CheckCircle2
+                : Info
+
+            return (
+              <div
+                key={toast.id}
+                className={cn(
+                  'pointer-events-auto rounded-[20px] bg-canvas-primary border shadow-prism-float p-4 space-y-2',
+                  toast.type === 'danger'
+                    ? 'border-crimson-threat/45'
+                    : toast.type === 'warning'
+                    ? 'border-prism-peach/70'
+                    : toast.type === 'success'
+                    ? 'border-prism-mint/60'
+                    : 'border-prism-violet/40'
+                )}
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <ToastIcon
+                      className={cn(
+                        'w-5 h-5 shrink-0 mt-0.5',
+                        toast.type === 'danger'
+                          ? 'text-crimson-threat'
+                          : toast.type === 'warning'
+                          ? 'text-amber-warning'
+                          : toast.type === 'success'
+                          ? 'text-emerald-signal'
+                          : 'text-violet-intelligence'
+                      )}
+                    />
+                    <div className="min-w-0">
+                      <p className="font-display text-xs sm:text-sm font-extrabold text-text-primary truncate">
+                        {toast.title}
+                      </p>
+                      <p className="text-xs text-text-secondary mt-0.5 break-words">
+                        {toast.message}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeToast(toast.id)}
+                    aria-label="Dismiss notification"
+                    className="p-1 rounded-lg text-text-muted hover:text-text-primary"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {(toast.confidence !== undefined || toast.source || toast.link) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border-subtle text-[11px]">
+                    <span className="text-text-muted">
+                      {toast.severityLabel ? `${toast.severityLabel} • ` : ''}
+                      {toast.confidence !== undefined ? `${formatPercent(toast.confidence)} conf` : ''}
+                      {toast.source ? ` • ${toast.source}` : ''}
+                      {toast.timestamp ? ` • ${formatTimeOnly(toast.timestamp)}` : ''}
+                    </span>
+
+                    {toast.link && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          removeToast(toast.id)
+                          navigate(toast.link!)
+                        }}
+                        className="inline-flex items-center gap-1 font-bold text-violet-intelligence hover:underline"
+                      >
+                        View Investigation
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

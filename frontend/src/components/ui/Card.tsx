@@ -2,66 +2,81 @@ import React from 'react'
 import { cn } from '@/utils/cn'
 
 interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: 'default' | 'elevated' | 'subtle'
+  variant?: 'default' | 'elevated' | 'soft' | 'glass'
   glowing?: boolean
-  glowColor?: 'cyan' | 'violet' | 'crimson'
+  glowColor?: 'cyan' | 'crimson' | 'violet'
 }
 
-export const Card = React.forwardRef<HTMLDivElement, CardProps>(
-  ({ className, variant = 'default', glowing = false, glowColor = 'cyan', children, ...props }, ref) => {
-    const variantStyles = {
-      default: 'bg-canvas-primary border border-border-subtle rounded-lg shadow-panel',
-      elevated: 'bg-canvas-elevated border border-border-strong rounded-lg shadow-panel',
-      subtle: 'bg-canvas-secondary border border-border-subtle/60 rounded-lg',
-    }
-
-    const glowStyles = {
-      cyan: 'hover:border-cyan-electric/40 hover:shadow-obsidian-glow',
-      violet: 'hover:border-violet-intelligence/40 hover:shadow-violet-glow',
-      crimson: 'hover:border-crimson-threat/40 hover:shadow-threat-glow',
-    }
-
-    return (
-      <div
-        ref={ref}
-        className={cn(
-          variantStyles[variant],
-          glowing && 'transition-all duration-200',
-          glowing && glowStyles[glowColor],
-          className
-        )}
-        {...props}
-      >
-        {children}
-      </div>
-    )
+export const Card: React.FC<CardProps> = ({
+  children,
+  className,
+  variant = 'default',
+  glowing = false,
+  glowColor = 'violet',
+  ...props
+}) => {
+  const glowStyles = {
+    cyan: 'shadow-obsidian-glow border-cyan-electric/35',
+    crimson: 'shadow-threat-glow border-crimson-threat/35',
+    violet: 'shadow-prism-violet border-violet-intelligence/35',
   }
-)
 
-Card.displayName = 'Card'
+  return (
+    <div
+      className={cn(
+        'rounded-[20px] border transition-colors duration-200',
+        variant === 'elevated'
+          ? 'bg-canvas-elevated border-border-strong shadow-prism-float'
+          : variant === 'soft'
+          ? 'bg-canvas-secondary border-border-subtle'
+          : variant === 'glass'
+          ? 'bg-canvas-primary/88 backdrop-blur-md border-border-subtle shadow-prism-card'
+          : 'bg-canvas-primary border-border-subtle shadow-prism-card',
+        glowing && glowStyles[glowColor],
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </div>
+  )
+}
 
 export const CardHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
-  className,
   children,
+  className,
   ...props
 }) => (
-  <div className={cn('p-4 border-b border-border-subtle/50 flex items-center justify-between', className)} {...props}>
+  <div
+    className={cn('px-5 py-4 border-b border-border-subtle flex items-center justify-between gap-3', className)}
+    {...props}
+  >
     {children}
   </div>
 )
 
 export const CardTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement>> = ({
-  className,
   children,
+  className,
   ...props
 }) => (
-  <h3 className={cn('font-display text-sm font-semibold tracking-wide text-text-primary flex items-center gap-2', className)} {...props}>
+  <h3
+    className={cn(
+      'font-display text-sm sm:text-base font-bold text-text-primary tracking-tight flex items-center gap-2',
+      className
+    )}
+    {...props}
+  >
     {children}
   </h3>
 )
 
 export const CardContent: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
-  className,
   children,
+  className,
   ...props
-}) => <div className={cn('p-4', className)} {...props} />
+}) => (
+  <div className={cn('p-5', className)} {...props}>
+    {children}
+  </div>
+)

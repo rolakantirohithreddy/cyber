@@ -210,14 +210,19 @@ def save_incident(
             except Exception as e:
                 logger.debug("Failed to persist agent trace: %s", e)
 
-    if risk_label in ("High", "Critical") and source != "dataset_replay":
+    if risk_label in ("Medium", "High", "Critical") and source != "dataset_replay":
         try:
+            notif_severity = (
+                "critical"
+                if risk_label == "Critical"
+                else ("high" if risk_label == "High" else "medium")
+            )
             db.add(
                 NotificationRecord(
                     user_id=None,
                     title=f"{risk_label} Threat: {attack_type}",
                     message=f"Source {source_ip or 'local endpoint'} flagged ({confidence * 100:.1f}% confidence, source: {source}).",
-                    severity="critical" if risk_label == "Critical" else "high",
+                    severity=notif_severity,
                     category="incident",
                     incident_id=record.id,
                     is_read=False,

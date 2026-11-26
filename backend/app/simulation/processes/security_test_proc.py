@@ -45,8 +45,25 @@ def _emit(line: str) -> None:
     print(line, flush=True)
 
 
+def _load_evaluation_sample(ground_truth: str, cols: list[str]) -> dict[str, float] | None:
+    """Load calibrated CICIoT2023 feature vector from evaluation_samples.json when available."""
+    samples_path = BACKEND_DIR / "app" / "data" / "evaluation_samples.json"
+    try:
+        raw = json.loads(samples_path.read_text(encoding="utf-8"))
+        for item in raw:
+            if item.get("ground_truth") == ground_truth and isinstance(item.get("features"), dict):
+                feats = item["features"]
+                return {col: float(feats.get(col, 0.0)) for col in cols}
+    except Exception:
+        return None
+    return None
+
+
 def _calibrate_benign_features(mgr) -> dict[str, float]:
     """Build a realistic benign 39-feature vector centered near baseline benign HTTPS traffic."""
+    calibrated = _load_evaluation_sample("Benign", mgr.feature_columns)
+    if calibrated is not None:
+        return calibrated
     features = {col: float(mgr.training_means[i]) for i, col in enumerate(mgr.feature_columns)}
     # Apply natural benign TCP/HTTPS web polling profile verified against Stage 1
     features["Header_Length"] = 31.5
@@ -72,6 +89,9 @@ def _calibrate_benign_features(mgr) -> dict[str, float]:
 def _attack_features_for(scenario: str, mgr) -> tuple[dict[str, float], str]:
     base = {col: 0.0 for col in mgr.feature_columns}
     if scenario == "ddos_syn_burst":
+        sample = _load_evaluation_sample("DDoS-SYN_Flood", mgr.feature_columns)
+        if sample is not None:
+            return sample, "TCP"
         base.update({
             "Header_Length": 20.0, "Protocol Type": 6.0, "Time_To_Live": 64.0,
             "Rate": 50000.0, "syn_flag_number": 1.0, "syn_count": 1500.0,
@@ -81,6 +101,9 @@ def _attack_features_for(scenario: str, mgr) -> tuple[dict[str, float], str]:
         })
         return base, "TCP"
     if scenario == "udp_flood_test":
+        sample = _load_evaluation_sample("DDoS-UDP_Flood", mgr.feature_columns)
+        if sample is not None:
+            return sample, "UDP"
         base.update({
             "Header_Length": 8.0, "Protocol Type": 17.0, "Time_To_Live": 128.0,
             "Rate": 45000.0, "UDP": 1.0, "IPv": 1.0, "LLC": 1.0,
@@ -89,6 +112,9 @@ def _attack_features_for(scenario: str, mgr) -> tuple[dict[str, float], str]:
         })
         return base, "UDP"
     if scenario == "port_scan_probe":
+        sample = _load_evaluation_sample("Recon-PortScan", mgr.feature_columns)
+        if sample is not None:
+            return sample, "TCP"
         base.update({
             "Header_Length": 20.0, "Protocol Type": 6.0, "Time_To_Live": 64.0,
             "Rate": 220.0, "syn_flag_number": 1.0, "rst_flag_number": 1.0,
@@ -98,6 +124,9 @@ def _attack_features_for(scenario: str, mgr) -> tuple[dict[str, float], str]:
         })
         return base, "TCP"
     # mirai_c2_simulation
+    sample = _load_evaluation_sample("Mirai-greeth_flood", mgr.feature_columns)
+    if sample is not None:
+        return sample, "GRE/UDP"
     base.update({
         "Header_Length": 8.0, "Protocol Type": 17.0, "Time_To_Live": 64.0,
         "Rate": 32000.0, "UDP": 1.0, "IPv": 1.0, "LLC": 1.0,
@@ -118,7 +147,7 @@ def _dispatch_pipeline_event(backend_url: str, features: dict[str, float], metad
         headers=headers,
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=15.0) as resp:
+    with urllib.request.urlopen(req, timeout=45.0) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -127,6 +156,7 @@ def main() -> int:
     parser.add_argument("--scenario", required=True, choices=ALLOWED_SCENARIOS)
     parser.add_argument("--target-host", default="127.0.0.1")
     parser.add_argument("--target-port", type=int, default=18101)
+    parser.add_argument("--target-device", default="auto")
     parser.add_argument("--count", type=int, default=8)
     parser.add_argument("--backend-url", default="http://127.0.0.1:8000")
     args = parser.parse_args()
@@ -137,6 +167,7 @@ def main() -> int:
         return 2
     count = max(1, min(30, args.count))
     token = os.environ.get("KRONOS_LAB_INTERNAL_TOKEN", "")
+    cam_only_target = args.target_device == "iot-cam-01"
 
     def _on_sig(signum, _frame):
         _emit(f"[{_utc_ts()}] [SIGNAL] Test execution interrupted ({signum}).")
@@ -145,8 +176,20 @@ def main() -> int:
     signal.signal(signal.SIGTERM, _on_sig)
     signal.signal(signal.SIGINT, _on_sig)
 
-    from app.services.ml_model import inference
-    mgr = inference.get_model_manager()
+    def _load_schema_holder():
+        samples_path = BACKEND_DIR / "app" / "data" / "evaluation_samples.json"
+        try:
+            raw = json.loads(samples_path.read_text(encoding="utf-8"))
+            if raw and isinstance(raw[0].get("features"), dict) and len(raw[0]["features"]) == 39:
+                cols = list(raw[0]["features"].keys())
+                means = [float(raw[0]["features"].get(c, 0.0)) for c in cols]
+                return type("_FastSchema", (), {"feature_columns": cols, "training_means": means})()
+        except Exception:
+            pass
+        from app.services.ml_model import inference
+        return inference.get_model_manager()
+
+    mgr = None if args.scenario == "pcap_scenario_replay" else _load_schema_holder()
 
     _emit(f"[{_utc_ts()}] [START] Security Test Scenario='{args.scenario}' target=127.0.0.1:{args.target_port} bursts={count} (PID={os.getpid()})")
 
@@ -188,16 +231,17 @@ def main() -> int:
         # Perform genuine bounded local network activity matching the scenario
         live_detail = ""
         if args.scenario == "benign_baseline":
+            probe_path = "/shot.jpg" if cam_only_target else "/telemetry"
             try:
-                req = urllib.request.Request(f"http://127.0.0.1:{args.target_port}/telemetry")
+                req = urllib.request.Request(f"http://127.0.0.1:{args.target_port}{probe_path}")
                 with urllib.request.urlopen(req, timeout=1.5) as resp:
                     body = resp.read()
-                live_detail = f"http={resp.status} bytes={len(body)}"
+                live_detail = f"GET {probe_path} http={resp.status} bytes={len(body)}"
             except Exception as exc:
                 live_detail = f"loopback_connect=unavailable ({exc})"
             features = _calibrate_benign_features(mgr)
             proto = "TCP"
-            device_id = "iot-sensor-01"
+            device_id = "iot-cam-01" if cam_only_target else "iot-sensor-01"
         elif args.scenario == "port_scan_probe":
             probe_port = args.target_port + (i % 6)
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -218,7 +262,7 @@ def main() -> int:
             finally:
                 sock.close()
             features, proto = _attack_features_for(args.scenario, mgr)
-            device_id = "iot-plug-01"
+            device_id = "iot-cam-01" if cam_only_target else "iot-plug-01"
         else:  # ddos_syn_burst
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             sock.settimeout(0.25)
@@ -237,6 +281,7 @@ def main() -> int:
                 {
                     "source": "virtual_lab",
                     "scenario": args.scenario,
+                    "selected_scenario": args.scenario,
                     "device_id": device_id,
                     "source_ip": f"127.0.0.1 ({device_id})",
                     "destination_ip": f"127.0.0.1:{args.target_port}",

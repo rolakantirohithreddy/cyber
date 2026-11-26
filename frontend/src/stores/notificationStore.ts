@@ -11,6 +11,11 @@ export interface InAppNotification {
   timestamp: string
   read: boolean
   link?: string
+  attackType?: string
+  sourceIp?: string
+  confidence?: number
+  source?: string
+  severityLabel?: string
 }
 
 export interface ToastItem {
@@ -18,6 +23,14 @@ export interface ToastItem {
   title: string
   message: string
   type: 'success' | 'danger' | 'warning' | 'info'
+  attackType?: string
+  sourceIp?: string
+  confidence?: number
+  severityLabel?: string
+  source?: string
+  timestamp?: string
+  incidentId?: number | null
+  link?: string
 }
 
 interface NotificationState {
@@ -25,7 +38,7 @@ interface NotificationState {
   toasts: ToastItem[]
   unreadCount: number
   syncFromBackend: (records: PersistentNotification[]) => void
-  addNotification: (item: Omit<InAppNotification, 'id' | 'timestamp' | 'read'>) => void
+  addNotification: (item: Omit<InAppNotification, 'id' | 'timestamp' | 'read'> & { timestamp?: string }) => void
   addToast: (item: Omit<ToastItem, 'id'>) => void
   removeToast: (id: string) => void
   markAllAsRead: () => void
@@ -54,12 +67,16 @@ export const useNotificationStore = create<NotificationState>((set) => ({
       title: r.title,
       message: r.message,
       level: mapSeverity(r.severity),
+      severityLabel: r.severity,
       timestamp: r.created_at || new Date().toISOString(),
       read: Boolean(r.is_read),
       link: r.incident_id ? `/app/incidents/${r.incident_id}` : undefined,
     }))
     set((state) => {
-      const liveOnly = state.notifications.filter((n) => !n.backendId)
+      const seenIncidentIds = new Set(mapped.map((m) => m.incidentId).filter(Boolean))
+      const liveOnly = state.notifications.filter(
+        (n) => !n.backendId && (!n.incidentId || !seenIncidentIds.has(n.incidentId))
+      )
       const combined = [...liveOnly, ...mapped].slice(0, 60)
       return {
         notifications: combined,
@@ -72,10 +89,16 @@ export const useNotificationStore = create<NotificationState>((set) => ({
     const newItem: InAppNotification = {
       ...item,
       id: `notif-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      timestamp: new Date().toISOString(),
+      timestamp: item.timestamp || new Date().toISOString(),
       read: false,
     }
     set((state) => {
+      if (
+        item.incidentId &&
+        state.notifications.some((existing) => existing.incidentId === item.incidentId)
+      ) {
+        return state
+      }
       const updated = [newItem, ...state.notifications].slice(0, 60)
       return {
         notifications: updated,
@@ -88,14 +111,14 @@ export const useNotificationStore = create<NotificationState>((set) => ({
     const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
     const newToast: ToastItem = { ...item, id }
     set((state) => ({
-      toasts: [...state.toasts, newToast].slice(-5),
+      toasts: [...state.toasts, newToast].slice(-4),
     }))
 
     setTimeout(() => {
       set((state) => ({
         toasts: state.toasts.filter((t) => t.id !== id),
       }))
-    }, 4500)
+    }, 6500)
   },
 
   removeToast: (id) => {

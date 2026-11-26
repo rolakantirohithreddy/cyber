@@ -1,127 +1,111 @@
 import React from 'react'
-import { ShieldAlert, Cpu, Activity, Zap, CheckCircle2, Radio } from 'lucide-react'
-import { Card } from '@/components/ui/Card'
-import { formatNumber, formatLatencyMs } from '@/utils/formatters'
-import type { SystemReadiness, TrafficAnalytics } from '@/services/api/types'
+import { Wifi, Activity, ShieldAlert, HeartPulse } from 'lucide-react'
+import { formatNumber } from '@/utils/formatters'
 
 interface OperationalMetricsProps {
-  analytics?: TrafficAnalytics
-  readiness?: SystemReadiness
-  deviceCount?: number
-  mitigatedCount?: number
-  activeMonitoring?: boolean
+  connectedDevices: number
+  trustedDevices: number
+  networkActivitySamples: number
+  packetsObserved: number
+  detectedThreats: number
+  mitigatedThreats: number
+  systemReady: boolean
+  pipelineAlive: boolean
 }
 
 export const OperationalMetrics: React.FC<OperationalMetricsProps> = ({
-  analytics,
-  readiness,
-  deviceCount = 0,
-  mitigatedCount,
-  activeMonitoring = false,
+  connectedDevices,
+  trustedDevices,
+  networkActivitySamples,
+  packetsObserved,
+  detectedThreats,
+  mitigatedThreats,
+  systemReady,
+  pipelineAlive,
 }) => {
-  const analyticsData = analytics as any
-  const criticalCount =
-    analyticsData?.critical_incidents ??
-    analyticsData?.severity_distribution?.Critical ??
-    0
-  const highCount =
-    analyticsData?.high_incidents ??
-    analyticsData?.severity_distribution?.High ??
-    0
-  const samplesCount =
-    analyticsData?.total_samples ??
-    analyticsData?.total_traffic_samples ??
-    readiness?.detection_pipeline?.total_processed ??
-    0
-  const resolvedMitigations =
-    typeof mitigatedCount === 'number'
-      ? mitigatedCount
-      : analyticsData?.mitigated_incidents ?? 0
-  const latencyVal =
-    analyticsData?.fast_inference_latency_ms ??
-    analyticsData?.pipeline_latencies_ms?.average ??
-    readiness?.ml_engine?.warmup_latency_ms
-
-  const cards = [
-    {
-      title: 'Monitored Devices',
-      value: formatNumber(deviceCount),
-      subtitle: activeMonitoring ? '1 active capture session' : 'Passive inventory ready',
-      icon: Cpu,
-      color: 'cyan',
-      glow: activeMonitoring,
-    },
-    {
-      title: 'Active Threats',
-      value: formatNumber(analyticsData?.total_incidents || 0),
-      subtitle: `${criticalCount} critical · ${highCount} high`,
-      icon: ShieldAlert,
-      color: criticalCount > 0 ? 'crimson' : 'amber',
-      glow: criticalCount > 0,
-    },
-    {
-      title: 'Telemetry Samples',
-      value: formatNumber(samplesCount),
-      subtitle: `${readiness?.detection_pipeline?.attacks_detected || 0} attacks classified`,
-      icon: Activity,
-      color: 'blue',
-      glow: false,
-    },
-    {
-      title: 'ML Detection Latency',
-      value: typeof latencyVal === 'number' && latencyVal > 0 ? formatLatencyMs(latencyVal) : 'Ready',
-      subtitle: '2-Stage Calibrated XGBoost',
-      icon: Zap,
-      color: 'violet',
-      glow: false,
-    },
-    {
-      title: 'Mitigations Executed',
-      value: formatNumber(resolvedMitigations),
-      subtitle: 'Host firewall rules verified',
-      icon: CheckCircle2,
-      color: 'emerald',
-      glow: false,
-    },
-  ]
-
-  const colorStyles: Record<string, { iconColor: string; bg: string }> = {
-    cyan: { iconColor: 'text-cyan-electric', bg: 'bg-cyan-electric/10' },
-    crimson: { iconColor: 'text-crimson-threat', bg: 'bg-crimson-threat/10' },
-    amber: { iconColor: 'text-amber-warning', bg: 'bg-amber-warning/10' },
-    violet: { iconColor: 'text-violet-intelligence', bg: 'bg-violet-intelligence/10' },
-    emerald: { iconColor: 'text-emerald-signal', bg: 'bg-emerald-signal/10' },
-    blue: { iconColor: 'text-blue-400', bg: 'bg-blue-500/10' },
-  }
-
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
-      {cards.map((c) => {
-        const Icon = c.icon
-        const style = colorStyles[c.color] || colorStyles.cyan
-        return (
-          <Card
-            key={c.title}
-            variant="default"
-            glowing={c.glow}
-            glowColor={c.color === 'crimson' ? 'crimson' : 'cyan'}
-            className="p-3.5 flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono text-text-muted uppercase tracking-wider">{c.title}</span>
-              <div className={`p-1.5 rounded-md ${style.bg} ${style.iconColor}`}>
-                <Icon className="w-3.5 h-3.5" />
-              </div>
-            </div>
-            <div className="mt-2">
-              <div className="text-xl font-display font-bold text-text-primary tabular-nums tracking-tight">
-                {c.value}
-              </div>
-              <p className="text-[11px] font-mono text-text-secondary truncate mt-0.5">{c.subtitle}</p>
-            </div>
-          </Card>
-        )
-      })}
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+      {/* 1. Violet Gradient Card — Connected Devices */}
+      <div className="rounded-[22px] prism-metric-violet text-white p-5 sm:p-6 shadow-prism-violet flex flex-col justify-between min-h-[146px]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-white/85 uppercase tracking-wider">
+              Connected Devices
+            </p>
+            <p className="font-display text-3xl font-extrabold mt-2 leading-none">
+              {formatNumber(connectedDevices)}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-2xl bg-white/18 flex items-center justify-center shrink-0">
+            <Wifi className="w-5 h-5" />
+          </div>
+        </div>
+        <p className="text-xs text-white/85 pt-4">
+          {formatNumber(trustedDevices)} pinned trusted devices monitored across LAN &amp; remote links
+        </p>
+      </div>
+
+      {/* 2. Mint Gradient Card — Network Activity */}
+      <div className="rounded-[22px] prism-metric-mint text-white p-5 sm:p-6 shadow-prism-card flex flex-col justify-between min-h-[146px]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-white/90 uppercase tracking-wider">
+              Network Activity
+            </p>
+            <p className="font-display text-3xl font-extrabold mt-2 leading-none">
+              {formatNumber(networkActivitySamples)}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
+            <Activity className="w-5 h-5" />
+          </div>
+        </div>
+        <p className="text-xs text-white/90 pt-4">
+          {packetsObserved > 0
+            ? `${formatNumber(packetsObserved)} packets captured in live session`
+            : 'Analyzed telemetry flow windows logged'}
+        </p>
+      </div>
+
+      {/* 3. Peach Gradient Card — Detected Threats */}
+      <div className="rounded-[22px] prism-metric-peach text-[#202031] p-5 sm:p-6 shadow-prism-card flex flex-col justify-between min-h-[146px]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-[#202031]/75 uppercase tracking-wider">
+              Detected Threats
+            </p>
+            <p className="font-display text-3xl font-extrabold mt-2 leading-none">
+              {formatNumber(detectedThreats)}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-2xl bg-[#202031]/10 flex items-center justify-center shrink-0">
+            <ShieldAlert className="w-5 h-5 text-[#202031]" />
+          </div>
+        </div>
+        <p className="text-xs font-medium text-[#202031]/80 pt-4">
+          {formatNumber(mitigatedThreats)} mitigated • Plain-English SHAP reviews ready
+        </p>
+      </div>
+
+      {/* 4. Lime Gradient Card — System Health */}
+      <div className="rounded-[22px] prism-metric-lime text-[#202031] p-5 sm:p-6 shadow-prism-card flex flex-col justify-between min-h-[146px]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-[#202031]/75 uppercase tracking-wider">
+              System Health
+            </p>
+            <p className="font-display text-2xl sm:text-3xl font-extrabold mt-2 leading-none">
+              {systemReady ? 'Optimal' : 'Degraded'}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-2xl bg-[#202031]/10 flex items-center justify-center shrink-0">
+            <HeartPulse className="w-5 h-5 text-[#202031]" />
+          </div>
+        </div>
+        <p className="text-xs font-medium text-[#202031]/80 pt-4">
+          {pipelineAlive ? 'AI detection pipeline worker active & responsive' : 'Check AI & capture worker readiness'}
+        </p>
+      </div>
     </div>
   )
 }

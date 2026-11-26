@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Mail, Lock, Shield, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, AlertCircle, Check, ArrowRight, ShieldCheck } from 'lucide-react'
 import { AuthLayout } from './AuthLayout'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
@@ -8,58 +8,68 @@ import { registerApi } from '@/services/api/auth'
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate()
-
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [role, setRole] = useState<'analyst' | 'admin' | 'viewer'>('analyst')
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [touched, setTouched] = useState<{ email?: boolean; password?: boolean; confirm?: boolean }>({})
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [canContinueVerify, setCanContinueVerify] = useState(false)
+
+  const hasMinLength = password.length >= 8
+  const hasLetter = /[A-Za-z]/.test(password)
+  const hasDigit = /\d/.test(password)
+  const passwordsMatch = Boolean(password && password === confirmPassword)
+
+  const emailInvalid = Boolean(touched.email && (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())))
+  const passwordInvalid = Boolean(touched.password && !hasMinLength)
+  const confirmInvalid = Boolean(touched.confirm && password !== confirmPassword)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setTouched({ email: true, password: true, confirm: true })
     setErrorMessage(null)
-    setCanContinueVerify(false)
 
-    if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match.')
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setErrorMessage('Please enter a valid email address.')
       return
     }
-
-    if (password.length < 8) {
+    if (!hasMinLength) {
       setErrorMessage('Password must be at least 8 characters long.')
+      return
+    }
+    if (password !== confirmPassword) {
+      setErrorMessage('Passwords do not match. Please verify both fields.')
       return
     }
 
     setLoading(true)
     try {
       const res = await registerApi({
-        email,
+        email: email.trim(),
         password,
         confirm_password: confirmPassword,
-        role,
       })
+
+      const notice =
+        res.delivery_status === 'failed'
+          ? `Account created, but email delivery reported an issue: ${res.delivery_note || 'SMTP delivery failed.'}`
+          : res.recovery_mode
+          ? 'This unverified email already existed. A fresh verification OTP was sent via Gmail SMTP.'
+          : res.message || 'Verification code sent to your inbox.'
+
       navigate('/verify-otp', {
         state: {
-          email: res.email || email,
+          email: res.email || email.trim(),
+          notice,
+          deliveryFailed: res.delivery_status === 'failed',
           cooldown_seconds: res.cooldown_seconds ?? 60,
-          notice:
-            res.delivery_note ||
-            'A verification code was submitted via Gmail SMTP. Check your Inbox, Spam, or Promotions folders.',
         },
       })
     } catch (err: any) {
-      const msg = err.message || 'Registration failed'
-      setErrorMessage(msg)
-      if (
-        msg.toLowerCase().includes('unverified') ||
-        msg.toLowerCase().includes('awaiting verification') ||
-        msg.toLowerCase().includes('wait ')
-      ) {
-        setCanContinueVerify(true)
-      }
+      const detail = err?.response?.data?.detail
+      setErrorMessage(typeof detail === 'string' ? detail : err?.message || 'Registration failed.')
     } finally {
       setLoading(false)
     }
@@ -67,128 +77,126 @@ export const RegisterPage: React.FC = () => {
 
   return (
     <AuthLayout
-      title="Create Account"
-      subtitle="Register an account and verify your email with a one-time passcode"
+      title="Create your account"
+      subtitle="Verify your email address via one-time passcode to launch your KRONOS PRISM console."
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} method="post" action="#" className="space-y-4">
         {errorMessage && (
-          <div className="p-3.5 rounded-xl bg-crimson-threat/10 border border-crimson-threat/30 space-y-2 text-xs sm:text-sm text-crimson-threat">
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
-            </div>
-            {canContinueVerify && email.trim() && (
-              <div className="pt-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    navigate('/verify-otp', {
-                      state: {
-                        email: email.trim(),
-                        notice: 'Continue email verification below or resend a fresh OTP.',
-                      },
-                    })
-                  }
-                  rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-                >
-                  Continue Email Verification
-                </Button>
-              </div>
-            )}
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-crimson-threat/10 border border-crimson-threat/30 text-xs sm:text-sm text-crimson-threat"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{errorMessage}</span>
           </div>
         )}
 
         <Input
-          label="Email Address"
+          id="reg-email"
+          name="email"
           type="email"
-          required
-          autoComplete="email"
+          label="Email Address"
           placeholder="you@organization.com"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          leftIcon={<Mail className="w-4 h-4" />}
+          onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+          error={emailInvalid ? 'Please enter a valid email address.' : undefined}
+          required
         />
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-mono text-text-secondary uppercase tracking-wider flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-violet-intelligence" />
-            <span>Account Role</span>
-          </label>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { id: 'viewer', desc: 'Read only' },
-                { id: 'analyst', desc: 'Monitor & respond' },
-                { id: 'admin', desc: 'Full control' },
-              ] as const
-            ).map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => setRole(r.id)}
-                className={`py-2 px-2 rounded-lg border text-center transition-all ${
-                  role === r.id
-                    ? 'bg-violet-intelligence/12 border-violet-intelligence text-violet-intelligence font-semibold'
-                    : 'bg-canvas-secondary border-border-subtle text-text-secondary hover:text-text-primary'
-                }`}
-              >
-                <div className="text-xs font-mono uppercase">{r.id}</div>
-                <div className="text-[10px] text-text-muted">{r.desc}</div>
-              </button>
-            ))}
-          </div>
-        </div>
-
         <Input
-          label="Password (min 8 characters)"
+          id="reg-password"
+          name="new-password"
           type={showPassword ? 'text' : 'password'}
-          required
+          label="Password"
+          placeholder="At least 8 characters"
           autoComplete="new-password"
-          placeholder="Create a strong password"
+          minLength={8}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          leftIcon={<Lock className="w-4 h-4" />}
+          onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+          error={passwordInvalid ? 'Password must contain at least 8 characters.' : undefined}
+          required
           rightIcon={
             <button
               type="button"
-              onClick={() => setShowPassword(!showPassword)}
+              onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="text-text-muted hover:text-text-primary transition-colors focus:outline-none"
+              aria-pressed={showPassword}
+              className="p-1 text-text-muted hover:text-text-primary transition-colors"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           }
         />
 
+        {/* Friendly Password Guidance */}
+        <div className="p-3 rounded-2xl bg-canvas-secondary border border-border-subtle space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+            Password Guidance
+          </p>
+          <div className="grid grid-cols-2 gap-1.5 text-xs">
+            <span className={hasMinLength ? 'text-emerald-signal flex items-center gap-1.5 font-medium' : 'text-text-muted flex items-center gap-1.5'}>
+              <Check className="w-3.5 h-3.5" /> 8+ characters
+            </span>
+            <span className={hasLetter && hasDigit ? 'text-emerald-signal flex items-center gap-1.5 font-medium' : 'text-text-muted flex items-center gap-1.5'}>
+              <Check className="w-3.5 h-3.5" /> Letters &amp; numbers
+            </span>
+          </div>
+        </div>
+
         <Input
+          id="reg-confirm"
+          name="confirm-password"
+          type={showConfirm ? 'text' : 'password'}
           label="Confirm Password"
-          type={showPassword ? 'text' : 'password'}
-          required
-          autoComplete="new-password"
           placeholder="Re-enter your password"
+          autoComplete="new-password"
+          minLength={8}
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          leftIcon={<Lock className="w-4 h-4" />}
+          onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
+          error={confirmInvalid ? 'Confirmation does not match password.' : undefined}
+          hint={!confirmInvalid && passwordsMatch ? 'Passwords match.' : undefined}
+          required
+          rightIcon={
+            <button
+              type="button"
+              onClick={() => setShowConfirm((v) => !v)}
+              aria-label={showConfirm ? 'Hide confirmation password' : 'Show confirmation password'}
+              aria-pressed={showConfirm}
+              className="p-1 text-text-muted hover:text-text-primary transition-colors"
+            >
+              {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          }
         />
+
+        <div className="flex items-center gap-2 text-xs text-text-secondary pt-0.5">
+          <ShieldCheck className="w-4 h-4 text-emerald-signal shrink-0" />
+          <span>New accounts receive a 6-digit verification code via Gmail SMTP.</span>
+        </div>
 
         <Button
           type="submit"
           variant="primary"
           size="lg"
-          className="w-full mt-2"
           isLoading={loading}
+          className="w-full"
+          rightIcon={<ArrowRight className="w-4 h-4" />}
         >
-          Create Account &amp; Send OTP
+          Create Account
         </Button>
 
-        <div className="text-center pt-4 border-t border-border-subtle text-xs sm:text-sm text-text-secondary">
-          <span>Already have an account? </span>
-          <Link to="/login" className="text-violet-intelligence hover:underline font-semibold">
-            Sign In
+        <p className="text-center text-xs sm:text-sm text-text-secondary pt-1">
+          Already have an account?{' '}
+          <Link to="/login" className="font-semibold text-violet-intelligence hover:underline">
+            Sign in
           </Link>
-        </div>
+        </p>
       </form>
     </AuthLayout>
   )

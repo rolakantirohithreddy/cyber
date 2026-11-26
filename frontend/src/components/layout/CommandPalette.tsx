@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -8,19 +8,20 @@ import {
   ShieldAlert,
   BrainCircuit,
   FileText,
-  FlaskConical,
+  Camera,
   PlaySquare,
   FileCode2,
-  Presentation,
   Settings,
   Network,
-  LifeBuoy,
+  ShieldCheck,
   Bot,
+  User as UserIcon,
   ArrowRight,
 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { useAuthStore } from '@/stores/authStore'
 import { getLabAvailabilityApi } from '@/services/api/system'
+import { cn } from '@/utils/cn'
 
 interface CommandPaletteProps {
   isOpen: boolean
@@ -30,7 +31,7 @@ interface CommandPaletteProps {
 interface CommandItem {
   id: string
   title: string
-  subtitle?: string
+  subtitle: string
   category: 'Modules' | 'Developer Tools'
   icon: React.ComponentType<{ className?: string }>
   action: () => void
@@ -44,6 +45,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
 
   const role = (user?.role || 'viewer').toLowerCase()
   const isRoleEligible = role === 'admin' || role === 'analyst'
+
   const { data: labAvailability } = useQuery({
     queryKey: ['lab-availability'],
     queryFn: getLabAvailabilityApi,
@@ -54,110 +56,110 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
 
   const commands: CommandItem[] = [
     {
-      id: 'cmd-overview',
+      id: 'overview',
       title: 'Overview',
-      subtitle: 'Security summary, recent attacks, system vitals & alerts',
+      subtitle: 'Network summary, attack charts & system vitals',
       category: 'Modules',
       icon: LayoutDashboard,
       action: () => navigate('/app'),
     },
     {
-      id: 'cmd-network',
+      id: 'network',
       title: 'Network',
-      subtitle: 'Device inventory, topology map, and remote IoT pairing',
+      subtitle: 'Connected IoT hardware, remote nodes & visual map',
       category: 'Modules',
       icon: Network,
       action: () => navigate('/app/network'),
     },
     {
-      id: 'cmd-monitoring',
+      id: 'monitoring',
       title: 'Live Monitoring',
-      subtitle: 'Start or stop network interface observation and inspect live traffic',
+      subtitle: 'Start or stop packet capture & inspect live flow telemetry',
       category: 'Modules',
       icon: Radio,
       action: () => navigate('/app/monitoring'),
     },
     {
-      id: 'cmd-incidents',
+      id: 'incidents',
       title: 'Threats & Incidents',
-      subtitle: 'Investigate alerts, XGBoost predictions, and TreeSHAP explanations',
+      subtitle: 'Plain-English breakdowns, TreeSHAP drivers & AI findings',
       category: 'Modules',
       icon: ShieldAlert,
       action: () => navigate('/app/incidents'),
     },
     {
-      id: 'cmd-response',
+      id: 'response',
       title: 'Response Center',
-      subtitle: 'Approve containment actions, review status, and perform rollback',
+      subtitle: 'Human containment review, host rules & rollback',
       category: 'Modules',
-      icon: LifeBuoy,
+      icon: ShieldCheck,
       action: () => navigate('/app/response'),
     },
     {
-      id: 'cmd-ai',
+      id: 'ai',
       title: 'AI Intelligence',
-      subtitle: 'Inspect the 6 agents, two-stage models, and threat knowledge base',
+      subtitle: 'Six agents, Two-Stage XGBoost & Threat Knowledge Base',
       category: 'Modules',
       icon: BrainCircuit,
       action: () => navigate('/app/ai'),
     },
     {
-      id: 'cmd-assistant',
-      title: 'AI Security Assistant',
-      subtitle: 'Ask plain-English questions about incidents and recommendations',
-      category: 'Modules',
-      icon: Bot,
-      action: () => navigate('/app/assistant'),
-    },
-    {
-      id: 'cmd-reports',
+      id: 'reports',
       title: 'Reports & History',
-      subtitle: 'Download PDF incident dossiers, mitigation history & audit logs',
+      subtitle: 'PDF compliance reports, incident search & audit trail',
       category: 'Modules',
       icon: FileText,
       action: () => navigate('/app/reports'),
     },
     {
-      id: 'cmd-settings',
+      id: 'assistant',
+      title: 'AI Security Assistant',
+      subtitle: 'Conversational Q&A over threats and recommendations',
+      category: 'Modules',
+      icon: Bot,
+      action: () => navigate('/app/assistant'),
+    },
+    {
+      id: 'settings',
       title: 'Settings',
-      subtitle: 'Themes, profile & password, alerts, and admin controls',
+      subtitle: 'Themes, thresholds & admin Developer Tools access',
       category: 'Modules',
       icon: Settings,
       action: () => navigate('/app/settings'),
     },
+    {
+      id: 'profile',
+      title: 'Profile',
+      subtitle: 'Operator identity & password updates',
+      category: 'Modules',
+      icon: UserIcon,
+      action: () => navigate('/app/profile'),
+    },
     ...(showLab
       ? [
           {
-            id: 'cmd-lab',
-            title: 'Virtual IoT Lab',
-            subtitle: 'Controlled loopback device & security test terminals',
+            id: 'lab',
+            title: 'Virtual Camera Lab',
+            subtitle: 'Single-camera HTTP sandbox & allowlisted terminal',
             category: 'Developer Tools' as const,
-            icon: FlaskConical,
+            icon: Camera,
             action: () => navigate('/app/lab'),
           },
           {
-            id: 'cmd-replay',
+            id: 'replay',
             title: 'Dataset Replay',
-            subtitle: 'Replay CICIoT2023 evaluation samples with confusion matrix',
+            subtitle: 'Run labeled CICIoT2023 verification playback',
             category: 'Developer Tools' as const,
             icon: PlaySquare,
             action: () => navigate('/app/replay'),
           },
           {
-            id: 'cmd-pcap',
+            id: 'pcap',
             title: 'PCAP Analyzer',
-            subtitle: 'Upload and extract network flows from .pcap / .pcapng captures',
+            subtitle: 'Inspect offline .pcap and .pcapng packet files',
             category: 'Developer Tools' as const,
             icon: FileCode2,
             action: () => navigate('/app/pcap'),
-          },
-          {
-            id: 'cmd-presentation',
-            title: 'Demo Walkthrough',
-            subtitle: 'Guided architecture demonstration mode',
-            category: 'Developer Tools' as const,
-            icon: Presentation,
-            action: () => navigate('/app/presentation'),
           },
         ]
       : []),
@@ -166,7 +168,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   const filtered = commands.filter(
     (c) =>
       c.title.toLowerCase().includes(query.toLowerCase()) ||
-      (c.subtitle && c.subtitle.toLowerCase().includes(query.toLowerCase()))
+      c.subtitle.toLowerCase().includes(query.toLowerCase())
   )
 
   useEffect(() => {
@@ -174,83 +176,83 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   }, [query, isOpen])
 
   useEffect(() => {
-    if (!isOpen) {
-      setQuery('')
-      return
-    }
-
-    const handleKeyDown = (e: KeyboardEvent) => {
+    if (!isOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowDown') {
         e.preventDefault()
-        setSelectedIndex((prev) => (filtered.length ? (prev + 1) % filtered.length : 0))
+        setSelectedIndex((prev) => (filtered.length > 0 ? (prev + 1) % filtered.length : 0))
       } else if (e.key === 'ArrowUp') {
         e.preventDefault()
-        setSelectedIndex((prev) => (filtered.length ? (prev - 1 + filtered.length) % filtered.length : 0))
+        setSelectedIndex((prev) =>
+          filtered.length > 0 ? (prev - 1 + filtered.length) % filtered.length : 0
+        )
       } else if (e.key === 'Enter' && filtered[selectedIndex]) {
         e.preventDefault()
         filtered[selectedIndex].action()
         onClose()
       }
     }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [isOpen, filtered, selectedIndex, onClose])
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="lg" className="p-0 overflow-hidden bg-canvas-primary border-border-strong">
-      <div className="flex items-center px-4 py-3 border-b border-border-subtle">
-        <Search className="w-4 h-4 text-text-muted mr-3" />
-        <input
-          autoFocus
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search KRONOS modules or actions..."
-          className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
-        />
-        <span className="text-[10px] font-mono text-text-muted px-2 py-0.5 rounded bg-canvas-secondary border border-border-subtle">
-          ESC
-        </span>
-      </div>
+    <Modal isOpen={isOpen} onClose={onClose} title="Quick Navigation" size="md">
+      <div className="space-y-4">
+        <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-canvas-secondary border border-border-subtle">
+          <Search className="w-4 h-4 text-text-muted shrink-0" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Type a page or tool name..."
+            autoFocus
+            className="w-full bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
+          />
+        </div>
 
-      <div className="max-h-96 overflow-y-auto p-2 space-y-1">
-        {filtered.length === 0 ? (
-          <div className="py-12 text-center text-sm text-text-muted">No matching pages found.</div>
-        ) : (
-          filtered.map((item, idx) => {
-            const Icon = item.icon
-            const isSelected = idx === selectedIndex
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  item.action()
-                  onClose()
-                }}
-                onMouseEnter={() => setSelectedIndex(idx)}
-                className={`w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition-colors ${
-                  isSelected
-                    ? 'bg-violet-intelligence/12 border border-violet-intelligence/30 text-text-primary'
-                    : 'text-text-secondary hover:bg-canvas-secondary'
-                }`}
-              >
-                <div className={`p-2 rounded-lg ${isSelected ? 'bg-violet-intelligence/20 text-violet-intelligence' : 'bg-canvas-secondary text-text-muted'}`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-text-primary truncate">{item.title}</p>
-                  {item.subtitle && <p className="text-xs text-text-muted truncate">{item.subtitle}</p>}
-                </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-canvas-secondary text-text-muted border border-border-subtle">
-                  {item.category}
-                </span>
-                {isSelected && <ArrowRight className="w-3.5 h-3.5 text-violet-intelligence" />}
-              </button>
-            )
-          })
-        )}
+        <div className="max-h-80 overflow-y-auto space-y-1.5 pr-1">
+          {filtered.length === 0 ? (
+            <p className="text-sm text-text-secondary text-center py-8">
+              No matching pages found.
+            </p>
+          ) : (
+            filtered.map((item, idx) => {
+              const Icon = item.icon
+              const active = idx === selectedIndex
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    item.action()
+                    onClose()
+                  }}
+                  onMouseEnter={() => setSelectedIndex(idx)}
+                  className={cn(
+                    'w-full flex items-center justify-between gap-3 p-3 rounded-2xl text-left transition-colors',
+                    active
+                      ? 'bg-prism-violet/12 text-text-primary border border-prism-violet/30'
+                      : 'hover:bg-canvas-secondary border border-transparent'
+                  )}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-canvas-secondary border border-border-subtle flex items-center justify-center text-violet-intelligence shrink-0">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display text-sm font-bold text-text-primary truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-xs text-text-secondary truncate">{item.subtitle}</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-text-muted shrink-0" />
+                </button>
+              )
+            })
+          )}
+        </div>
       </div>
     </Modal>
   )

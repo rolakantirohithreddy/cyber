@@ -4,32 +4,35 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#F6F7FB" />
-    <meta name="description" content="KRONOS — AI-Driven IoT Network Intelligence, Two-Stage XGBoost Detection, TreeSHAP Explainability & Multi-Agent Incident Response" />
+    <meta name="theme-color" content="#F0EFF9" />
+    <meta
+      name="description"
+      content="KRONOS PRISM — Intelligence beyond threats. Explainable AI cybersecurity platform with two-stage XGBoost detection, TreeSHAP attribution, and six-agent intelligence."
+    />
 
-    <title>KRONOS — Explainable IoT Cybersecurity Intelligence</title>
+    <title>KRONOS PRISM — Intelligence beyond threats.</title>
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
 
-    <!-- Pre-paint theme initialization preventing flash of wrong theme -->
+    <!-- Pre-paint theme initialization preventing flash of un-themed content -->
     <script>
       try {
-        var stored = localStorage.getItem('kronos-theme') || 'dark';
+        var stored = localStorage.getItem('kronos-theme') || 'light';
         var resolved = stored === 'system'
           ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-          : (stored === 'light' ? 'light' : 'dark');
+          : (stored === 'dark' ? 'dark' : 'light');
         var root = document.documentElement;
         root.classList.remove('dark', 'light');
         root.classList.add(resolved);
         root.style.colorScheme = resolved;
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0B0B14' : '#F6F7FB');
+        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#11111B' : '#F0EFF9');
       } catch (e) {}
     </script>
   </head>

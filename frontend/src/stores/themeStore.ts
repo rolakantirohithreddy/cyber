@@ -24,7 +24,7 @@ function applyThemeToDocument(theme: 'dark' | 'light') {
   }
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) {
-    meta.setAttribute('content', theme === 'dark' ? '#0B0B14' : '#F6F7FB')
+    meta.setAttribute('content', theme === 'dark' ? '#11111B' : '#F0EFF9')
   }
 }
 
@@ -32,14 +32,22 @@ export const useThemeStore = create<ThemeState>((set, get) => {
   const getStoredTheme = (): ThemeMode => {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        return (window.localStorage.getItem('kronos-theme') as ThemeMode) || 'dark'
+        return (window.localStorage.getItem('kronos-theme') as ThemeMode) || 'light'
       }
     } catch {}
-    return 'dark'
+    return 'light'
   }
 
   const initialTheme = getStoredTheme()
-  const resolved = initialTheme === 'light' ? 'light' : 'dark'
+  const resolved =
+    initialTheme === 'system'
+      ? typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light'
+      : initialTheme === 'dark'
+      ? 'dark'
+      : 'light'
+
   applyThemeToDocument(resolved)
 
   return {
@@ -56,7 +64,8 @@ export const useThemeStore = create<ThemeState>((set, get) => {
         applyThemeToDocument(theme)
         set({ theme, resolvedTheme: theme })
       } else {
-        const isDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+        const isDark =
+          typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
         const res = isDark ? 'dark' : 'light'
         applyThemeToDocument(res)
         set({ theme, resolvedTheme: res })
