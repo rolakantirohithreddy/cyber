@@ -1,0 +1,238 @@
+name: KRONOS CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+    inputs:
+      deploy_target_tag:
+        description: "Optional existing GHCR tag (e.g. sha-abc1234 or latest) to deploy directly without rebuilding"
+        required: false
+        default: ""
+
+concurrency:
+  group: kronos-main-pipeline
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/cyber/kronos-backend
+  FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/cyber/kronos-frontend
+
+jobs:
+  backend-tests:
+    name: Backend Tests & Security Checks
+    runs-on: ubuntu-latest
+    if: ${{ !inputs.deploy_target_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install system OpenMP & pcap runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgomp1 libpcap0.8
+
+      - name: Install backend Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Fetch gitignored Stage 2 ML model artifact for inference tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODEL_URL: ${{ secrets.KRONOS_STAGE2_MODEL_URL }}
+          MODEL_TAG: ${{ vars.MODEL_RELEASE_TAG || 'v3.0.0' }}
+        run: |
+          MODEL_PATH="backend/app/services/ml_model/stage2_multiclass_20260927_184325.json"
+          if [ -n "$MODEL_URL" ]; then
+            echo "Downloading Stage 2 model from configured secret URL..."
+            curl -fsSL "$MODEL_URL" -o "$MODEL_PATH"
+          elif gh release view "$MODEL_TAG" >/dev/null 2>&1; then
+            echo "Downloading Stage 2 model asset from GitHub Release $MODEL_TAG..."
+            gh release download "$MODEL_TAG" \
+              -p "stage2_multiclass_20260927_184325.json" \
+              -D "backend/app/services/ml_model" \
+              --clobber
+          fi
+          if [ ! -s "$MODEL_PATH" ]; then
+            echo "::error::Missing $MODEL_PATH (~114 MiB gitignored artifact). Upload it as an asset on Release '$MODEL_TAG' or set secret KRONOS_STAGE2_MODEL_URL before running CI."
+            exit 1
+          fi
+          sha256sum "$MODEL_PATH"
+
+      - name: Run full backend pytest suite
+        env:
+          PYTHONPATH: backend
+        run: |
+          pytest backend/tests -v --tb=short
+
+  frontend-checks:
+    name: Frontend Lint, Unit Tests & Production Build
+    runs-on: ubuntu-latest
+    if: ${{ !inputs.deploy_target_tag }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Vitest unit suite
+        run: npm test
+
+      - name: Verify production build with Nginx /api target
+        env:
+          VITE_WORKSPACE_MODE: connected
+          VITE_API_BASE_URL: /api
+        run: npm run build
+
+  build-and-push:
+    name: Build & Push Images to GHCR
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-checks]
+    if: ${{ !inputs.deploy_target_tag && always() && needs.backend-tests.result == 'success' && needs.frontend-checks.result == 'success' }}
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_tag: ${{ steps.tags.outputs.sha_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Authenticate with GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute immutable SHA and lowercase image metadata
+        id: tags
+        run: |
+          SHORT_SHA="${GITHUB_SHA::12}"
+          SHA_TAG="sha-${SHORT_SHA}"
+          REPO_LOWER="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          echo "sha_tag=${SHA_TAG}" >> "$GITHUB_OUTPUT"
+          echo "backend_repo=ghcr.io/${REPO_LOWER}/kronos-backend" >> "$GITHUB_OUTPUT"
+          echo "frontend_repo=ghcr.io/${REPO_LOWER}/kronos-frontend" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.tags.outputs.backend_repo }}:${{ steps.tags.outputs.sha_tag }}
+            ${{ steps.tags.outputs.backend_repo }}:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          build-args: |
+            VITE_WORKSPACE_MODE=connected
+            VITE_API_BASE_URL=/api
+          tags: |
+            ${{ steps.tags.outputs.frontend_repo }}:${{ steps.tags.outputs.sha_tag }}
+            ${{ steps.tags.outputs.frontend_repo }}:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  deploy-ec2:
+    name: Deploy to AWS EC2 & Verify Health
+    runs-on: ubuntu-latest
+    needs: [build-and-push]
+    # Gated intentionally until EC2 host initialization, model upload, and GitHub secrets/vars are completed.
+    if: ${{ always() && vars.DEPLOY_ENABLED == 'true' && ((inputs.deploy_target_tag != '') || needs.build-and-push.result == 'success') }}
+    concurrency:
+      group: kronos-ec2-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Resolve target image tag & validate secrets
+        id: target
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+        run: |
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_USER" ] || [ -z "$EC2_SSH_KEY" ] || [ -z "$GHCR_READ_TOKEN" ]; then
+            echo "::error::Missing one or more required deployment secrets (EC2_HOST, EC2_USER, EC2_SSH_KEY, GHCR_READ_TOKEN)."
+            exit 1
+          fi
+          TAG="${{ inputs.deploy_target_tag || needs.build-and-push.outputs.image_tag }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure ephemeral SSH key
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/kronos_ec2
+          chmod 600 ~/.ssh/kronos_ec2
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Update EC2 checkout, authenticate GHCR, deploy release & verify health
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          GHCR_READ_USER: ${{ vars.GHCR_READ_USER || github.repository_owner }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          TARGET_TAG: ${{ steps.target.outputs.tag }}
+          DEPLOY_DIR: ${{ vars.EC2_DEPLOY_DIR || '/opt/kronos/app' }}
+        run: |
+          printf '%s\n' "$GHCR_READ_TOKEN" | ssh -i ~/.ssh/kronos_ec2 -o StrictHostKeyChecking=accept-new "${EC2_USER}@${EC2_HOST}" \
+            bash -s -- "$DEPLOY_DIR" "$GHCR_READ_USER" "$TARGET_TAG" <<'EOF'
+          set -euo pipefail
+          DEPLOY_DIR="$1"
+          GHCR_USER="$2"
+          TARGET_TAG="$3"
+
+          read -r GHCR_TOKEN
+          cd "$DEPLOY_DIR"
+          git fetch --prune origin main
+          git checkout main
+          git pull --ff-only origin main
+          chmod +x deploy/*.sh
+
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          ./deploy/deploy.sh --tag "$TARGET_TAG"
+          EOF
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/kronos_ec2

@@ -22,7 +22,9 @@ from uuid import uuid4
 
 from fastapi import WebSocket
 
+from app.config import get_settings
 from app.services.events import publish_event
+from app.services.ml_model import inference
 from app.simulation.processes.security_test_proc import ALLOWED_SCENARIOS
 
 logger = logging.getLogger("kronos.lab_runner")
@@ -127,6 +129,7 @@ class LabProcessManager:
         *,
         scenario: str | None = None,
         extra_env: dict[str, str] | None = None,
+        max_runtime_seconds: int | None = None,
     ) -> dict[str, Any]:
         env = os.environ.copy()
         env["PYTHONUNBUFFERED"] = "1"
@@ -153,6 +156,27 @@ class LabProcessManager:
             ch.exit_code = None
             ch.scenario = scenario
 
+        watchdog_timer: threading.Timer | None = None
+        if max_runtime_seconds and max_runtime_seconds > 0:
+            def _enforce_runtime_limit() -> None:
+                if proc.poll() is None:
+                    ch.append_line(
+                        f"[{datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}] "
+                        f"[WATCHDOG] Terminating '{scenario or ch.channel}' after {max_runtime_seconds}s execution cap."
+                    )
+                    try:
+                        proc.terminate()
+                        proc.wait(timeout=3.0)
+                    except Exception:
+                        try:
+                            proc.kill()
+                        except Exception:
+                            pass
+
+            watchdog_timer = threading.Timer(float(max_runtime_seconds), _enforce_runtime_limit)
+            watchdog_timer.daemon = True
+            watchdog_timer.start()
+
         def _reader() -> None:
             assert proc.stdout is not None
             try:
@@ -169,6 +193,8 @@ class LabProcessManager:
             except Exception as exc:
                 ch.append_line(f"[SYSTEM ERROR] Stream read error: {exc}")
             finally:
+                if watchdog_timer is not None:
+                    watchdog_timer.cancel()
                 rc = proc.wait()
                 with ch.lock:
                     ch.exit_code = rc
@@ -199,12 +225,18 @@ class LabProcessManager:
             self.endpoints = []
             self.counters = {"heartbeats": 0, "tx_bytes": 0, "rx_bytes": 0, "requests_served": 0}
 
+        max_device_ttl = get_settings().lab_max_device_runtime_seconds
         if self.camera_only:
             self.device_channel.append_line(
                 f"[{datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}] [SYSTEM] Booting Virtual IP Security Camera (iot-cam-01)..."
             )
             cmd = [sys.executable, "-u", str(_CAMERA_PROC_SCRIPT), "--host", "127.0.0.1"]
-            state = self._spawn_process(self.device_channel, cmd, scenario="virtual_camera")
+            state = self._spawn_process(
+                self.device_channel,
+                cmd,
+                scenario="virtual_camera",
+                max_runtime_seconds=max_device_ttl,
+            )
             # Wait briefly so initial loopback port binding & endpoint metadata are immediately visible
             for _ in range(10):
                 with self._meta_lock:
@@ -217,7 +249,12 @@ class LabProcessManager:
             f"[{datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}] [SYSTEM] Launching real Virtual IoT Device Simulator process..."
         )
         cmd = [sys.executable, "-u", str(_DEVICE_PROC_SCRIPT), "--host", "127.0.0.1"]
-        return self._spawn_process(self.device_channel, cmd, scenario="virtual_iot_devices")
+        return self._spawn_process(
+            self.device_channel,
+            cmd,
+            scenario="virtual_iot_devices",
+            max_runtime_seconds=max_device_ttl,
+        )
 
     def stop_device_simulator(self) -> dict[str, Any]:
         proc = None
@@ -433,6 +470,7 @@ class LabProcessManager:
             cmd,
             scenario=scenario,
             extra_env={"KRONOS_LAB_INTERNAL_TOKEN": self.internal_token},
+            max_runtime_seconds=get_settings().lab_max_test_runtime_seconds,
         )
 
     def execute_terminal_command(self, raw_command: str, backend_url: str = "http://127.0.0.1:8000") -> dict[str, Any]:

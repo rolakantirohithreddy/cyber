@@ -30,6 +30,9 @@ from typing import Any
 
 from scapy.all import ARP, Ether, conf, srp, sendp, getmacbyip
 
+from app.config import get_settings
+from app.services.network_safety import is_forbidden_cloud_target
+
 log = logging.getLogger("kronos.arp_redirect")
 
 # Module-level registry so start/stop is idempotent and the shutdown safety net knows what to clean up
@@ -240,6 +243,20 @@ def _resolve_mac(ip: str, iface: str, timeout: float = 3.0, retries: int = 3) ->
     except Exception as e:
         log.debug(f"OS arp lookup failed for {ip}: {e}")
 
+    # Linux fallback using iproute2 neighbor table when net-tools arp is not installed
+    if platform.system() != "Windows":
+        try:
+            out = subprocess.check_output(["ip", "neigh", "show", ip], text=True, stderr=subprocess.DEVNULL)
+            for line in out.splitlines():
+                m = re.search(r"lladdr\s+([0-9a-fA-F:]{17})", line)
+                if m:
+                    mac = m.group(1).lower()
+                    if mac != "ff:ff:ff:ff:ff:ff":
+                        log.info(f"[ARP_RESOLVE] Resolved MAC for {ip} via ip neigh: {mac}")
+                        return mac
+        except Exception as e:
+            log.debug(f"Linux ip neigh lookup failed for {ip}: {e}")
+
     return None
 
 
@@ -302,6 +319,16 @@ def start_redirect(target_ip: str, gateway_ip: str | None = None) -> dict:
     already-active target_ip is a no-op that returns the existing state, rather than stacking
     duplicate background threads.
     """
+    for candidate in (target_ip, gateway_ip):
+        forbidden, reason = is_forbidden_cloud_target(candidate)
+        if forbidden:
+            raise RuntimeError(reason)
+
+    if not get_settings().arp_redirect_enabled:
+        raise RuntimeError(
+            "ARP redirection is disabled in cloud deployment mode (KRONOS_CLOUD_MODE=true)."
+        )
+
     with _lock:
         if target_ip in _active_redirects:
             log.info(f"Redirect already active for {target_ip}, skipping duplicate start.")

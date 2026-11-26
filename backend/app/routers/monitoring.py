@@ -12,8 +12,10 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app.config import get_settings
 from app.services import arp_redirect_service
 from app.services.auth_service import get_current_user, require_role
+from app.services.network_safety import is_forbidden_cloud_target
 from app.services.monitoring_service import (
     get_host_lan_ip,
     get_host_local_ips,
@@ -240,6 +242,11 @@ async def start_monitoring(
 ) -> dict[str, Any]:
     global _current_target_ip, _current_mode, _current_iface, _capture_stop_event, _capture_thread
 
+    for candidate in (payload.target_ip, payload.gateway_ip):
+        forbidden, reason = is_forbidden_cloud_target(candidate)
+        if forbidden:
+            raise HTTPException(status_code=403, detail=reason)
+
     with _lifecycle_lock:
         with _state_lock:
             if _current_target_ip and _current_target_ip != payload.target_ip:
@@ -291,6 +298,14 @@ async def start_monitoring(
                     "message": "Local host target; ARP redirect skipped.",
                 }
             else:
+                if not get_settings().arp_redirect_enabled:
+                    raise HTTPException(
+                        status_code=403,
+                        detail=(
+                            "Active LAN ARP redirection is disabled in cloud deployment mode. "
+                            "Use the Virtual IoT Lab (127.0.0.1) or paired Remote IoT Station instead."
+                        ),
+                    )
                 mode = "external"
                 try:
                     redirect_result = arp_redirect_service.start_redirect(

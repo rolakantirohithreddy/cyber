@@ -29,6 +29,7 @@ from app.services import arp_redirect_service
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Initialize application logging for the lifetime of the API process."""
     configure_logging(settings)
+    settings.validate_production_security()
     init_db()
     _startup_logger = logging.getLogger(LOGGER_NAME)
     if settings.smtp_username and settings.smtp_password:
@@ -43,8 +44,15 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             "OTP registration and password-reset emails will fail with HTTP 503. "
             "Set credentials in backend/.env, or use scripts/reset_password_local.py for local account recovery."
         )
+    _startup_logger.info(
+        "KRONOS %s started (env=%s, cloud_mode=%s, api_docs=%s)",
+        settings.version,
+        settings.env,
+        settings.cloud_mode,
+        settings.api_docs_enabled,
+    )
     yield
-    # Shutdown: restore ARP tables and stop any managed Virtual IoT Lab subprocesses
+    # Shutdown: restore ARP tables and stop background simulation/pipeline workers
     arp_redirect_service.stop_all_redirects()
     try:
         from app.simulation.lab_runner import get_lab_process_manager
@@ -53,17 +61,38 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         mgr.stop_device_simulator()
     except Exception:
         pass
+    try:
+        from app.simulation.dataset_replay import DatasetReplayEngine
+        if DatasetReplayEngine._instance is not None:
+            DatasetReplayEngine._instance.stop_replay()
+    except Exception:
+        pass
+    try:
+        from app.simulation.virtual_devices import VirtualLabManager
+        if VirtualLabManager._instance is not None:
+            VirtualLabManager._instance.stop_lab()
+    except Exception:
+        pass
+    try:
+        from app.services.detection.pipeline_service import get_detection_pipeline
+        get_detection_pipeline().shutdown()
+    except Exception:
+        pass
 
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.version,
+    debug=settings.debug and not settings.is_production,
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.get_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -1,0 +1,32 @@
+# Backend Docker build exclusions
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Runtime database & logs (mounted as persistent Docker volumes)
+data/
+logs/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+*.log.*
+
+# Tests & dev docs not required at runtime
+tests/
+pytest.ini
+
+# Large gitignored ML model & training split artifacts (excluded from immutable image; mounted at runtime)
+app/services/ml_model/stage2_multiclass_*.json
+app/services/ml_model/split_indices.npz
+*.npz

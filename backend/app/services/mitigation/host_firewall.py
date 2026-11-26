@@ -66,7 +66,13 @@ def is_target_safe_for_mitigation(target_ip: str) -> tuple[bool, str]:
     if clean_ip == "255.255.255.255":
         return False, "Target is broadcast address; cannot block."
 
-    # Disallow loopback
+    # Disallow loopback / cloud metadata / link-local
+    from app.services.network_safety import is_forbidden_cloud_target
+
+    forbidden, forbidden_reason = is_forbidden_cloud_target(clean_ip)
+    if forbidden:
+        return False, forbidden_reason or f"Target {clean_ip} is restricted; cannot block."
+
     if ip_obj.is_loopback:
         return False, f"Target {clean_ip} is loopback; cannot block."
 

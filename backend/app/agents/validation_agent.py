@@ -18,6 +18,7 @@ from typing import Any
 
 from app.agents.base_agent import BaseAgent
 from app.agents.mitigation_agent import ALLOWLISTED_ACTIONS
+from app.services.network_safety import is_forbidden_cloud_target
 
 logger = logging.getLogger("kronos.validation_agent")
 
@@ -37,6 +38,10 @@ def _is_protected_target(ip_str: str | None) -> bool:
     clean_ip = ip_str.split()[0].strip()
 
     if clean_ip in PROTECTED_IPS or clean_ip.startswith("127."):
+        return True
+
+    forbidden, _ = is_forbidden_cloud_target(clean_ip)
+    if forbidden:
         return True
 
     # Check if target is known default gateway

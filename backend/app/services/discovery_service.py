@@ -8,6 +8,7 @@ and merges with persistent trusted device records to guarantee confirmed classif
 
 import concurrent.futures
 import logging
+import platform
 import re
 import socket
 import subprocess
@@ -16,6 +17,7 @@ from typing import Any
 
 from scapy.all import conf, getmacbyip
 
+from app.config import get_settings
 from app.models.user import SessionLocal, TrustedDevice
 from app.services.arp_redirect_service import (
     is_gateway,
@@ -24,6 +26,7 @@ from app.services.arp_redirect_service import (
     resync_network_state,
 )
 from app.services import fingerprint_service
+from app.services.network_safety import is_forbidden_cloud_target, parse_clean_ip
 
 log = logging.getLogger("kronos.discovery")
 
@@ -46,26 +49,46 @@ def _get_active_network() -> tuple[str | None, str, str | None]:
 
 
 def _parse_arp_table(own_ip: str, subnet_prefix: str) -> dict[str, str]:
-    """Parse system ARP cache for IP-MAC mappings on the active subnet."""
+    """Parse system ARP/neighbor cache for IP-MAC mappings on the active subnet."""
     arp_entries: dict[str, str] = {}
-    try:
-        out = subprocess.check_output(["arp", "-a"], text=True, stderr=subprocess.DEVNULL)
+    commands: list[tuple[list[str], str]] = [(["arp", "-a"], "arp")]
+    if platform.system() != "Windows":
+        commands.append((["ip", "neigh", "show"], "ip_neigh"))
+
+    for cmd, kind in commands:
+        try:
+            out = subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL)
+        except Exception as e:
+            log.debug(f"Could not read neighbor table via {kind}: {e}")
+            continue
+
         for line in out.splitlines():
-            m = re.match(r"([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\s+([0-9a-fA-F-]+)\s+(\w+)", line.strip())
-            if m:
-                ip = m.group(1)
-                mac = m.group(2).replace("-", ":").lower()
-                if (
-                    ip.startswith(subnet_prefix)
-                    and ip != own_ip
-                    and not ip.endswith(".255")
-                    and not ip.startswith("224.")
-                    and not ip.startswith("239.")
-                    and mac != "ff:ff:ff:ff:ff:ff"
-                ):
-                    arp_entries[ip] = mac
-    except Exception as e:
-        log.warning(f"Could not read ARP table via arp -a: {e}")
+            ip = None
+            mac = None
+            if kind == "arp":
+                m = re.match(r"([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\s+([0-9a-fA-F-]+)\s+(\w+)", line.strip())
+                if m:
+                    ip = m.group(1)
+                    mac = m.group(2).replace("-", ":").lower()
+            else:
+                m = re.match(r"([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\s+.*\blladdr\s+([0-9a-fA-F:]{17})\b", line.strip())
+                if m:
+                    ip = m.group(1)
+                    mac = m.group(2).lower()
+
+            if (
+                ip
+                and mac
+                and ip.startswith(subnet_prefix)
+                and ip != own_ip
+                and not ip.endswith(".255")
+                and not ip.startswith("224.")
+                and not ip.startswith("239.")
+                and mac != "ff:ff:ff:ff:ff:ff"
+            ):
+                arp_entries[ip] = mac
+        if arp_entries:
+            break
     return arp_entries
 
 
@@ -94,13 +117,17 @@ def discover_devices(force_refresh: bool = False, db: Any = None) -> list[dict[s
     """
     global _cache_result, _cache_time
 
-    # 1. Obtain raw scan results (from 30s cache or live network scan)
-    raw_results: list[dict[str, Any]] | None = None
-    if not force_refresh and _cache_result is not None:
-        age = time.time() - _cache_time
-        if age < _CACHE_TTL_SECONDS:
-            log.debug("Using cached raw device scan (%.1fs old)", age)
-            raw_results = _cache_result
+    # 1. Obtain raw scan results (skipped when active LAN discovery is disabled in cloud mode)
+    if not get_settings().lan_discovery_enabled:
+        log.debug("Active LAN discovery disabled (cloud_mode); returning pinned trusted devices only.")
+        raw_results: list[dict[str, Any]] = []
+    else:
+        raw_results = None
+        if not force_refresh and _cache_result is not None:
+            age = time.time() - _cache_time
+            if age < _CACHE_TTL_SECONDS:
+                log.debug("Using cached raw device scan (%.1fs old)", age)
+                raw_results = _cache_result
 
     if raw_results is None:
         resync_network_state()
@@ -343,6 +370,16 @@ def fingerprint_device(ip: str) -> dict[str, Any]:
     with 2.5s timeout and 1 retry on error/timeout.
     """
     import urllib.request
+
+    parsed_ip = parse_clean_ip(ip)
+    forbidden, reason = is_forbidden_cloud_target(ip)
+    if parsed_ip is None or forbidden:
+        return {
+            "device_type": "unknown",
+            "confidence": "low",
+            "details": reason or "Invalid or restricted target IP for fingerprinting.",
+        }
+    ip = str(parsed_ip)
 
     # 1. Check port 8080 (IP Webcam app)
     for attempt in range(2):

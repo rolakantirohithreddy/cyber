@@ -1,0 +1,3 @@
+# Place the gitignored 120 MB XGBoost Stage 2 model file here on the host before starting Docker Compose:
+#   stage2_multiclass_20260927_184325.json
+# See DEPLOYMENT.md for secure SCP transfer and SHA-256 verification instructions.

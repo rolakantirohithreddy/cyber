@@ -1,0 +1,100 @@
+# ==============================================================================
+# KRONOS Security Operations — Single-EC2 Docker Compose Stack
+# Target Host: AWS EC2 t3.large (2 vCPUs, 8 GB RAM, Ubuntu 24.04 LTS, 30 GB gp3)
+# ==============================================================================
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: kronos-backend:${KRONOS_IMAGE_TAG:-local}
+    container_name: kronos-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      KRONOS_ENV: ${KRONOS_ENV:-production}
+      KRONOS_CLOUD_MODE: ${KRONOS_CLOUD_MODE:-true}
+      KRONOS_TRUST_PROXY_HEADERS: ${KRONOS_TRUST_PROXY_HEADERS:-true}
+      KRONOS_ENABLE_API_DOCS: ${KRONOS_ENABLE_API_DOCS:-false}
+      KRONOS_MODEL_DIR: /opt/kronos/models
+      KRONOS_DB_PATH: /app/backend/data/kronos.db
+      KRONOS_LOG_FILE: /app/backend/logs/app.log
+    expose:
+      - "8000"
+    volumes:
+      - kronos_data:/app/backend/data
+      - kronos_logs:/app/backend/logs
+      - ${KRONOS_MODELS_HOST_PATH:-./models}:/opt/kronos/models:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    networks:
+      - kronos_internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cpus: "1.6"
+    mem_limit: 4g
+    mem_reservation: 1536m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 45s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_WORKSPACE_MODE: connected
+        VITE_API_BASE_URL: /api
+    image: kronos-frontend:${KRONOS_IMAGE_TAG:-local}
+    container_name: kronos-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/certbot/www:/var/www/certbot:ro
+      - ./nginx/certbot/conf:/etc/letsencrypt:ro
+    networks:
+      - kronos_internal
+    security_opt:
+      - no-new-privileges:true
+    cpus: "0.4"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: kronos-certbot
+    profiles:
+      - https
+    volumes:
+      - ./nginx/certbot/www:/var/www/certbot
+      - ./nginx/certbot/conf:/etc/letsencrypt
+    entrypoint: /bin/sh -c "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"
+    restart: unless-stopped
+
+networks:
+  kronos_internal:
+    driver: bridge
+
+volumes:
+  kronos_data:
+  kronos_logs:

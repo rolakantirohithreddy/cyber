@@ -161,9 +161,14 @@ def main() -> int:
     parser.add_argument("--backend-url", default="http://127.0.0.1:8000")
     args = parser.parse_args()
 
-    # Safety clamp: loopback host and capped burst count only
+    # Safety clamp: loopback host/backend and capped burst count only
     if args.target_host not in ("127.0.0.1", "localhost"):
         _emit(f"[{_utc_ts()}] [BLOCKED] External target '{args.target_host}' rejected. Only 127.0.0.1 allowed.")
+        return 2
+    from urllib.parse import urlparse
+    _parsed_backend = urlparse(args.backend_url)
+    if _parsed_backend.scheme not in ("http", "https") or (_parsed_backend.hostname or "").lower() not in ("127.0.0.1", "localhost", "::1"):
+        _emit(f"[{_utc_ts()}] [BLOCKED] External backend URL '{args.backend_url}' rejected. Only loopback allowed.")
         return 2
     count = max(1, min(30, args.count))
     token = os.environ.get("KRONOS_LAB_INTERNAL_TOKEN", "")

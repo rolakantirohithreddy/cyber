@@ -1,0 +1,48 @@
+name: KRONOS Manual Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_tag:
+        description: "Previous SHA image tag to restore (leave blank to restore .last_working_tag on EC2)"
+        required: false
+        default: ""
+
+concurrency:
+  group: kronos-ec2-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Roll Back EC2 Deployment
+    runs-on: ubuntu-latest
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    steps:
+      - name: Configure SSH access
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/kronos_ec2
+          chmod 600 ~/.ssh/kronos_ec2
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Execute rollback script on EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          GHCR_READ_USER: ${{ vars.GHCR_READ_USER || github.repository_owner }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          TARGET_TAG: ${{ inputs.target_tag }}
+          DEPLOY_DIR: ${{ vars.EC2_DEPLOY_DIR || '/opt/kronos/app' }}
+        run: |
+          printf '%s\n' "$GHCR_READ_TOKEN" | ssh -i ~/.ssh/kronos_ec2 -o StrictHostKeyChecking=accept-new "${EC2_USER}@${EC2_HOST}" \
+            "cd '$DEPLOY_DIR' && docker login ghcr.io -u '$GHCR_READ_USER' --password-stdin && ./deploy/rollback.sh '$TARGET_TAG'"
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/kronos_ec2

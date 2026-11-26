@@ -495,7 +495,7 @@ def send_critical_alert_email(
     attack_type: str,
     source_ip: str | None,
     timestamp: str,
-    dashboard_url: str = "http://localhost:5173/app",
+    dashboard_url: str | None = None,
 ) -> None:
     """
     Send a critical-incident notification via Gmail SMTP.
@@ -504,6 +504,10 @@ def send_critical_alert_email(
     so unconfigured environments never break the detection pipeline.
     """
     settings = get_settings()
+    resolved_dashboard_url = (
+        dashboard_url
+        or f"{settings.frontend_url.rstrip('/')}/app"
+    )
     if not (settings.smtp_username or "").strip() or not _normalize_app_password(settings.smtp_password):
         logger.warning(
             "[DEV MODE — NO EMAIL SENT] Critical alert for %s -> %s (source: %s). "
@@ -515,14 +519,14 @@ def send_critical_alert_email(
         return
 
     src = source_ip or "unknown"
-    html_body = _alert_html(attack_type, src, timestamp, dashboard_url)
+    html_body = _alert_html(attack_type, src, timestamp, resolved_dashboard_url)
     plain_body = dedent(f"""
     KRONOS CRITICAL ALERT
     =====================
     Attack Type : {attack_type}
     Source IP   : {src}
     Timestamp   : {timestamp}
-    Dashboard   : {dashboard_url}
+    Dashboard   : {resolved_dashboard_url}
 
     — KRONOS Automated Alert
     """).strip()

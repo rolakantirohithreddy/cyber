@@ -31,10 +31,26 @@ import shap
 import xgboost as xgb
 
 from app.agents.base_agent import resolve_attack_family
+from app.config import get_settings
 
 logger = logging.getLogger("kronos.model_manager")
 
 MODEL_DIR = Path(__file__).resolve().parent
+
+
+def _resolve_artifact_path(filename: str) -> Path:
+    """Resolve an ML artifact from KRONOS_MODEL_DIR if overridden or present there, else default MODEL_DIR."""
+    override_dir = get_settings().model_dir
+    if override_dir:
+        candidate = Path(override_dir) / filename
+        if candidate.exists():
+            return candidate
+    default_candidate = MODEL_DIR / filename
+    if default_candidate.exists():
+        return default_candidate
+    if override_dir:
+        return Path(override_dir) / filename
+    return default_candidate
 
 
 class FeatureValidationError(ValueError):
@@ -65,15 +81,15 @@ class ModelManager:
         self._initialized = False
         self._initialization_error: str | None = None
 
-        # Artifact paths
-        self.scaler_path = MODEL_DIR / "scaler.joblib"
-        self.feature_columns_path = MODEL_DIR / "feature_columns.json"
-        self.label_mapping_path = MODEL_DIR / "label_mapping.json"
-        self.stage2_label_mapping_path = MODEL_DIR / "stage2_label_mapping.json"
-        self.stage1_binary_path = MODEL_DIR / "stage1_binary_20260927_184325.json"
-        self.stage1_calibrated_path = MODEL_DIR / "stage1_calibrated_20260927_184325.joblib"
-        self.stage2_multiclass_path = MODEL_DIR / "stage2_multiclass_20260927_184325.json"
-        self.hyperparams_path = MODEL_DIR / "best_hyperparams.json"
+        # Artifact paths (support external KRONOS_MODEL_DIR mount for large artifacts)
+        self.scaler_path = _resolve_artifact_path("scaler.joblib")
+        self.feature_columns_path = _resolve_artifact_path("feature_columns.json")
+        self.label_mapping_path = _resolve_artifact_path("label_mapping.json")
+        self.stage2_label_mapping_path = _resolve_artifact_path("stage2_label_mapping.json")
+        self.stage1_binary_path = _resolve_artifact_path("stage1_binary_20260927_184325.json")
+        self.stage1_calibrated_path = _resolve_artifact_path("stage1_calibrated_20260927_184325.joblib")
+        self.stage2_multiclass_path = _resolve_artifact_path("stage2_multiclass_20260927_184325.json")
+        self.hyperparams_path = _resolve_artifact_path("best_hyperparams.json")
 
         # Artifact metadata
         self.artifact_checksums: dict[str, str] = {}

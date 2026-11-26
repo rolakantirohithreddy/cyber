@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models.user import User, get_db
 from app.services.auth_service import (
     create_access_token,
@@ -112,7 +113,16 @@ def _utc_now() -> datetime:
 
 
 def _client_ip(http_request: Request | None) -> str | None:
-    if http_request and http_request.client:
+    if not http_request:
+        return None
+    if get_settings().trust_proxy_headers:
+        forwarded_for = http_request.headers.get("x-forwarded-for", "").strip()
+        if forwarded_for:
+            return forwarded_for.split(",")[0].strip()
+        real_ip = http_request.headers.get("x-real-ip", "").strip()
+        if real_ip:
+            return real_ip
+    if http_request.client:
         return http_request.client.host
     return None
 
@@ -233,7 +243,13 @@ def register(request: RegisterRequest, http_request: Request, db: Session = Depe
             "delivery_note": smtp_note,
         }
 
-    role = request.role.lower() if request.role.lower() in ("admin", "analyst", "viewer") else "analyst"
+    requested_role = (request.role or "analyst").strip().lower()
+    if requested_role == "admin" and not get_settings().public_admin_register_allowed:
+        raise HTTPException(
+            status_code=403,
+            detail="Public self-registration as admin is disabled in production.",
+        )
+    role = requested_role if requested_role in ("admin", "analyst", "viewer") else "analyst"
     hashed_password = get_password_hash(request.password)
 
     user = User(

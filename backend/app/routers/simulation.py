@@ -30,7 +30,9 @@ from fastapi import (
 )
 from pydantic import BaseModel, Field
 
+from app.config import get_settings
 from app.models.user import SessionLocal, User, is_lab_enabled
+from app.services.network_safety import get_internal_backend_url
 from app.services.auth_service import (
     get_current_user,
     get_user_from_token,
@@ -205,15 +207,14 @@ def trigger_virtual_camera_traffic(
 @router.post("/lab/terminal/exec")
 def execute_lab_terminal_command(
     body: LabTerminalCommandRequest,
-    request: Request,
     current_user: User = Depends(require_lab_access),
 ) -> dict[str, Any]:
     """Execute one strictly allowlisted kronos-lab CLI command cleanly without any shell invocation."""
     mgr = get_lab_process_manager()
-    base_url = str(request.base_url).rstrip("/")
+    internal_url = get_internal_backend_url(get_settings().internal_port)
     result = mgr.execute_terminal_command(
         body.command,
-        backend_url=base_url if base_url.startswith("http") else "http://127.0.0.1:8000",
+        backend_url=internal_url,
     )
     _audit_lab_action(
         current_user,
@@ -230,18 +231,17 @@ def execute_lab_terminal_command(
 @router.post("/lab/tests/start")
 def start_lab_security_test(
     body: LabTestStartRequest,
-    request: Request,
     current_user: User = Depends(require_lab_access),
 ) -> dict[str, Any]:
     """Launch an allowlisted, bounded security test scenario against the local simulator."""
     mgr = get_lab_process_manager()
-    base_url = str(request.base_url).rstrip("/")
+    internal_url = get_internal_backend_url(get_settings().internal_port)
     try:
         state = mgr.start_security_test(
             scenario=body.scenario,
             count=body.count,
             target_port=body.target_port,
-            backend_url=base_url if base_url.startswith("http") else "http://127.0.0.1:8000",
+            backend_url=internal_url,
         )
     except ValueError as val_err:
         raise HTTPException(status_code=400, detail=str(val_err))

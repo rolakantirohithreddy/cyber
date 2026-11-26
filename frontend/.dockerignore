@@ -1,0 +1,14 @@
+# Frontend Docker build exclusions
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+dist-ssr/
+.vite/
+test-results/
+playwright-report/
+tests/
+docs/
+playwright.config.ts
+vitest.config.ts

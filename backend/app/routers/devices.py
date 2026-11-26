@@ -237,8 +237,23 @@ def update_trusted_device(
 # ── Remote IoT Device Pairing & Telemetry Ingestion ────────────────────────────
 
 _pairing_lock = threading.Lock()
+_MAX_PAIRING_CODES = 100
+_MAX_ACTIVE_SESSIONS = 100
+_SESSION_IDLE_TTL_SECONDS = 3600.0
 _pairing_codes: dict[str, dict[str, Any]] = {}
 _active_sessions: dict[str, dict[str, Any]] = {}
+
+
+def _prune_stale_pairing_state_unlocked(now: float) -> None:
+    """Purge expired pairing codes and idle remote sessions to keep memory bounded."""
+    for c in [code for code, data in _pairing_codes.items() if data["expires_at"] < now]:
+        del _pairing_codes[c]
+    for tok in [
+        token
+        for token, sess in _active_sessions.items()
+        if (now - float(sess.get("last_seen", now))) > _SESSION_IDLE_TTL_SECONDS
+    ]:
+        del _active_sessions[tok]
 
 
 class CreatePairingRequest(BaseModel):
@@ -272,20 +287,28 @@ def create_pairing_code(
     current_user: User = Depends(require_role("analyst")),
 ) -> dict[str, Any]:
     """Generate a secure, time-bound pairing code for an external IoT station or remote lab."""
+    from app.services.network_safety import is_forbidden_cloud_target
+
+    expected_ip = payload.expected_ip.strip() if payload.expected_ip else None
+    forbidden, reason = is_forbidden_cloud_target(expected_ip)
+    if forbidden:
+        raise HTTPException(status_code=403, detail=reason)
+
     suffix = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(4))
     code = f"KRN-{suffix}"
     now = time.time()
     expires_at = now + 900.0  # 15 minutes
 
     with _pairing_lock:
-        expired = [c for c, data in _pairing_codes.items() if data["expires_at"] < now]
-        for c in expired:
-            del _pairing_codes[c]
+        _prune_stale_pairing_state_unlocked(now)
+        if len(_pairing_codes) >= _MAX_PAIRING_CODES:
+            oldest_code = min(_pairing_codes, key=lambda k: _pairing_codes[k]["created_at"])
+            del _pairing_codes[oldest_code]
 
         _pairing_codes[code] = {
             "code": code,
             "label": payload.label or "Remote IoT Station",
-            "expected_ip": payload.expected_ip.strip() if payload.expected_ip else None,
+            "expected_ip": expected_ip,
             "created_at": now,
             "expires_at": expires_at,
             "status": "pending",
@@ -296,9 +319,9 @@ def create_pairing_code(
     return {
         "pairing_code": code,
         "expires_in_seconds": 900,
-        "expected_ip": payload.expected_ip.strip() if payload.expected_ip else None,
+        "expected_ip": expected_ip,
         "status": "pending",
-        "instructions": "Run ./start.ps1 on Laptop B and enter this pairing code to link devices.",
+        "instructions": "Run the Remote IoT Lab agent on your external workstation and enter this pairing code + server URL to link devices.",
     }
 
 
@@ -346,10 +369,17 @@ def get_pairing_status(
 @router.post("/pairing/pair")
 def pair_remote_agent(payload: PairHandshakeRequest) -> dict[str, Any]:
     """Called by Laptop B remote IoT agent to pair with this KRONOS server."""
+    from app.services.network_safety import is_forbidden_cloud_target
+
+    forbidden, reason = is_forbidden_cloud_target(payload.source_ip)
+    if forbidden:
+        raise HTTPException(status_code=403, detail=reason)
+
     clean_code = payload.pairing_code.strip().upper()
     now = time.time()
 
     with _pairing_lock:
+        _prune_stale_pairing_state_unlocked(now)
         data = _pairing_codes.get(clean_code)
         if not data:
             raise HTTPException(status_code=404, detail="Invalid pairing code.")
@@ -363,6 +393,9 @@ def pair_remote_agent(payload: PairHandshakeRequest) -> dict[str, Any]:
         if data["status"] == "paired":
             token = data["session_token"]
         else:
+            if len(_active_sessions) >= _MAX_ACTIVE_SESSIONS:
+                oldest_tok = min(_active_sessions, key=lambda k: _active_sessions[k]["last_seen"])
+                del _active_sessions[oldest_tok]
             token = str(uuid4())
             data["status"] = "paired"
             data["session_token"] = token
