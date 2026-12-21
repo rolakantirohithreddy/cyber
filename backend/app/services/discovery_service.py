@@ -208,7 +208,7 @@ def discover_devices(force_refresh: bool = False, db: Any = None) -> list[dict[s
                     "_legacy_fp": fp,
                 })
         else:
-            raw_scan_results = fingerprint_service.fingerprint_all(devices_raw, gw_ip)
+            raw_scan_results = fingerprint_service.fingerprint_all(devices_raw, gw_ip) if devices_raw else []
 
         # Add is_gateway, id, name, description
         for device in raw_scan_results:

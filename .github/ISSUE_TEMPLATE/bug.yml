@@ -1,0 +1,24 @@
+name: Bug report
+description: Report a reproducible issue using fictional data
+body:
+  - type: markdown
+    attributes:
+      value: "For sensitive reports, follow SECURITY.md. Never post credentials or packet captures."
+  - type: textarea
+    id: environment
+    attributes:
+      label: Commit, operating system, Python or Node version, and workspace mode
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce with synthetic data
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+    validations:
+      required: true

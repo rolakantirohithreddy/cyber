@@ -45,7 +45,8 @@ if [ ! -s "$STAGE2_MODEL" ]; then
   exit 1
 fi
 
-echo "Verified Stage 2 model: $(sha256sum "$STAGE2_MODEL" | awk '{print $1}')"
+echo "ecacc23e761614c862c53a9b642539f40ac06820dbeec03ed92990a81b52c643  $STAGE2_MODEL" | sha256sum --check -
+
 
 if docker ps -q --filter "name=^kronos-backend$" | grep -q .; then
   echo "Creating pre-deploy database snapshot..."

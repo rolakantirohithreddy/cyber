@@ -11,7 +11,7 @@ Checks:
 4. Network Packet Capture Driver (Npcap)
 5. SQLite Database Tables & Schema Migrations
 6. Live Model Inference & SHAP Explainability Benchmarking
-7. Subsystem Readiness Matrix (VERIFIED, AVAILABLE BUT NOT TESTED, DEGRADED, BLOCKED, FAILED)
+7. Subsystem Readiness Matrix (VERIFIED, NOT TESTED, DEGRADED, BLOCKED, FAILED)
 """
 
 import hashlib
@@ -69,6 +69,8 @@ def check_dependencies() -> bool:
 
 def check_artifacts() -> bool:
     print_header("3. ML MODEL ARTIFACTS & SHA-256 CHECKSUMS")
+    from app.config import get_settings
+    override = get_settings().model_dir
     model_dir = BACKEND_DIR / "app" / "services" / "ml_model"
     required_files = [
         ("feature_columns.json", "39-Feature Authoritative Schema"),
@@ -83,6 +85,8 @@ def check_artifacts() -> bool:
     all_ok = True
     for fname, desc in required_files:
         fpath = model_dir / fname
+        if override and (override / fname).is_file():
+            fpath = override / fname
         if fpath.exists():
             size_kb = fpath.stat().st_size / 1024
             with open(fpath, "rb") as f:
@@ -140,7 +144,7 @@ def benchmark_inference() -> bool:
     from app.services.ml_model import inference
     mgr = inference.get_model_manager()
     if not mgr.is_ready:
-        print(f"  [FAIL] ModelManager not ready: {mgr.initialization_error}")
+        print(f"  [FAIL] ModelManager not ready: {mgr.get_status()['initialization_error']}")
         return False
 
     sample = {col: float(mgr.training_means[i]) for i, col in enumerate(mgr.feature_columns)}
@@ -187,23 +191,23 @@ def report_subsystem_matrix(r1, r2, r3, r4, r5, r6) -> dict[str, str]:
     settings = get_settings()
 
     matrix = {
-        "Python Runtime (3.14.6)": "VERIFIED" if r1 else "FAILED",
+        "Python Runtime": "VERIFIED" if r1 else "FAILED",
         "Dependencies & Math Libraries": "VERIFIED" if r2 else "FAILED",
         "ML Artifact Registry (Stage 1 & 2)": "VERIFIED" if r3 else "FAILED",
         "Stage 1 Calibrated Binary Model": "VERIFIED" if r3 else "FAILED",
         "Stage 2 Multiclass Model (33 classes)": "VERIFIED" if r3 else "FAILED",
         "StandardScaler (39 Features)": "VERIFIED" if r3 else "FAILED",
-        "SHAP Explainability Engine": "VERIFIED" if r6 else "FAILED",
-        "Npcap Network Wire Capture": "VERIFIED" if r4 else "AVAILABLE BUT NOT TESTED",
+        "SHAP explainer initialization": "VERIFIED" if r6 else "FAILED",
+        "Npcap Network Wire Capture": "VERIFIED" if r4 else "NOT TESTED",
         "SQLite Persistence & Schema": "VERIFIED" if r5 else "FAILED",
-        "Fast Inference Engine (<50ms)": "VERIFIED" if r6 else "FAILED",
-        "Multi-Agent IR Orchestrator (6 Agents)": "VERIFIED",
-        "MITRE ATT&CK RAG Grounding": "VERIFIED",
-        "Gmail SMTP OTP Dispatch": "VERIFIED" if settings.smtp_username and settings.smtp_password else "DEGRADED",
-        "Local Virtual IoT Lab": "VERIFIED",
-        "PDF Incident Report Generation": "VERIFIED",
-        "SSE Real-Time Telemetry Streaming": "VERIFIED",
-        "Cloud Gemini LLM Provider": "VERIFIED" if settings.gemini_api_key else "AVAILABLE BUT NOT TESTED",
+        "Inference smoke test": "VERIFIED" if r6 else "FAILED",
+        "Multi-Agent IR Orchestrator (6 Agents)": "NOT TESTED",
+        "MITRE ATT&CK RAG Grounding": "NOT TESTED",
+        "Gmail SMTP OTP Dispatch": "CONFIGURED" if settings.smtp_username and settings.smtp_password else "DEGRADED",
+        "Local Virtual IoT Lab": "NOT TESTED",
+        "PDF Incident Report Generation": "NOT TESTED",
+        "SSE Real-Time Telemetry Streaming": "NOT TESTED",
+        "Cloud Gemini LLM Provider": "CONFIGURED" if settings.gemini_api_key else "NOT TESTED",
     }
 
     for sub, stat in matrix.items():
@@ -224,7 +228,7 @@ def main() -> None:
     r3 = check_artifacts()
     r4 = check_capture_driver()
     r5 = check_database()
-    r6 = benchmark_inference()
+    r6 = r3 and benchmark_inference()
     matrix = report_subsystem_matrix(r1, r2, r3, r4, r5, r6)
 
     print_header("FINAL VERIFICATION SUMMARY")
@@ -232,7 +236,7 @@ def main() -> None:
     failed = [k for k, v in matrix.items() if v == "FAILED"]
     degraded = [k for k, v in matrix.items() if v == "DEGRADED"]
 
-    print(f"  Overall System Health  : {'PASS (PRODUCTION READY)' if overall else 'FAIL'}")
+    print(f"  Overall System Health  : {'PASS (core checks only)' if overall else 'FAIL'}")
     print(f"  Subsystems Verified    : {sum(1 for v in matrix.values() if v == 'VERIFIED')}/{len(matrix)}")
     if degraded:
         print(f"  Degraded Subsystems    : {', '.join(degraded)}")

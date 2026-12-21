@@ -104,7 +104,9 @@ def test_discover_devices_real_structure():
         assert gw_dev["mac"] == "00:11:22:33:44:55"
 
 
-def test_get_devices_endpoint_never_returns_old_hardcoded_placeholders():
+@patch.object(discovery_service, "resync_network_state", return_value=None)
+@patch.object(discovery_service, "_get_active_network", return_value=(None, "127.0.0.1", None))
+def test_get_devices_endpoint_never_returns_old_hardcoded_placeholders(_network, _resync):
     """Verify GET /devices never returns old mock placeholder cards."""
     response = client.get("/devices")
     assert response.status_code == 200

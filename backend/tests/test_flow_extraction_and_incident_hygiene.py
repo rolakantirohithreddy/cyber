@@ -48,10 +48,10 @@ def db():
 
 def test_extract_flow_features_populates_all_39_keys():
     """Verify that extract_flow_features computes all 39 model feature keys without missing any."""
-    p1 = Ether() / IP(src="192.168.1.50", dst="192.168.1.1", proto=6, ttl=64) / TCP(sport=50000, dport=80, flags="S")
+    p1 = Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02") / IP(src="192.168.1.50", dst="192.168.1.1", proto=6, ttl=64) / TCP(sport=50000, dport=80, flags="S")
     p1.time = time.time()
 
-    p2 = Ether() / IP(src="192.168.1.50", dst="192.168.1.1", proto=6, ttl=64) / TCP(sport=50000, dport=80, flags="A")
+    p2 = Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02") / IP(src="192.168.1.50", dst="192.168.1.1", proto=6, ttl=64) / TCP(sport=50000, dport=80, flags="A")
     p2.time = p1.time + 0.02
 
     features = extract_flow_features([p1, p2])
@@ -78,9 +78,9 @@ def test_extract_flow_features_populates_all_39_keys():
 
 def test_feature_dict_sent_to_predict_has_all_39_keys():
     """Confirm the feature dict sent to inference.predict during capture cycle has all 39 keys."""
-    p1 = Ether() / IP(src="10.0.0.5", dst="10.0.0.1", proto=6) / TCP(sport=443, dport=40000, flags="SA")
+    p1 = Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02") / IP(src="10.0.0.5", dst="10.0.0.1", proto=6) / TCP(sport=443, dport=40000, flags="SA")
     p1.time = 1000.0
-    p2 = Ether() / IP(src="10.0.0.5", dst="10.0.0.1", proto=6) / TCP(sport=443, dport=40000, flags="A")
+    p2 = Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02") / IP(src="10.0.0.5", dst="10.0.0.1", proto=6) / TCP(sport=443, dport=40000, flags="A")
     p2.time = 1000.05
 
     captured_sample = None

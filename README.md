@@ -1,123 +1,69 @@
-# KRONOS — Multi-Agent Explainable Cybersecurity Incident Response Assistant
+# KRONOS
 
-KRONOS is an intelligent, offline-capable Security Operations Center (SOC) assistant and intrusion detection system designed specifically for IoT networks. It features a two-stage XGBoost detection engine, SHAP tree explainability, a six-agent deterministic threat intelligence pipeline, virtual IoT simulation, and guarded host mitigation.
+**Explainable incident triage for IoT networks**
 
----
+[![CI](https://github.com/rolakantirohithreddy/cyber/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/rolakantirohithreddy/cyber/actions/workflows/ci-cd.yml)
+[![Model](https://img.shields.io/badge/model-CICIoT2023%20%7C%20XGBoost-20665a)](docs/ML_MODEL.md)
+[![Release](https://img.shields.io/badge/Stage%202-v3.0.0-31558c)](https://github.com/rolakantirohithreddy/cyber/releases/tag/v3.0.0)
 
-## Workspace Structure
+KRONOS helps an analyst answer three questions about a suspicious network flow. What did the model predict? Which features contributed most? What evidence should a human review before acting?
 
-The `security/` directory is the authoritative project root organized as follows:
+[Try the preview](#try-the-preview) · [Run the API](docs/QUICKSTART.md) · [Deploy](DEPLOYMENT.md) · [Contribute](CONTRIBUTING.md)
 
-```text
-security/
-├── backend/                       # Production FastAPI backend application
-│   ├── app/
-│   │   ├── main.py                # Application entrypoint & middleware
-│   │   ├── config.py              # Centralized Pydantic application settings
-│   │   ├── agents/                # 6-agent deterministic threat intelligence engine
-│   │   │   ├── orchestrator.py    # Multi-threaded concurrent agent coordinator
-│   │   │   ├── rag_agent.py       # Versioned threat intelligence retrieval (MITRE/NIST/CISA)
-│   │   │   ├── risk_agent.py      # Deterministic 0-100 severity scoring
-│   │   │   ├── evidence_agent.py  # SHAP explanation interpretation against baselines
-│   │   │   ├── mitigation_agent.py# Allowlisted, reversible action plans
-│   │   │   ├── validation_agent.py# Safety gatekeeper (protects loopback/gateways)
-│   │   │   └── report_agent.py    # Executive incident summary synthesizer
-│   │   ├── models/                # SQLAlchemy database models & Pydantic schemas
-│   │   ├── routers/               # Modular API route controllers
-│   │   ├── services/              # Core business logic services
-│   │   │   ├── ml_model/          # ModelManager, two-stage XGBoost inference & SHAP
-│   │   │   ├── detection/         # Unified detection pipeline & async queue
-│   │   │   ├── mitigation/        # Host firewall mitigation engine (netsh/iptables)
-│   │   │   ├── intelligence/      # AI SOC Assistant & dual-mode LLM provider
-│   │   │   └── events.py          # Real-time Pub/Sub SSE event bus
-│   │   ├── simulation/            # Virtual IoT Lab, Dataset Replay, PCAP analyzer
-│   │   └── data/                  # Evaluation samples & 41-signature knowledge base
-│   ├── tests/                     # 167 automated pytest unit, integration, and security tests
-│   ├── requirements.txt           # Python backend dependencies
-│   └── .env.example               # Template environment configuration
-│
-├── frontend/                      # Dedicated KRONOS web frontend
-│   └── README.md                  # Frontend documentation and startup guidelines
-│
-├── docs/                          # Comprehensive technical documentation & specifications
-│   ├── ARCHITECTURE.md            # System architecture and data flow diagrams
-│   ├── API_CONTRACT.md            # OpenAPI schema contracts and error definitions
-│   ├── ML_MODEL.md                # Two-stage XGBoost architecture & SHAP caching
-│   ├── FEATURE_SCHEMA.md          # 39-feature CICIoT2023 dataset specification
-│   ├── AGENT_WORKFLOW.md          # Multi-agent state machines and trace schemas
-│   ├── SECURITY.md                # Threat model, RBAC policies & mitigation safety bounds
-│   ├── DEMO_GUIDE.md              # Demonstration workflows and simulation scripts
-│   ├── TEST_RESULTS.md            # Automated test suite coverage and benchmark results
-│   └── IMPLEMENTATION_REPORT.md   # Architectural upgrade findings and certification
-│
-├── scripts/                       # Operational, testing, and diagnostic utilities
-│   ├── diagnostics.py             # Pre-flight environment and ML model diagnostic suite
-│   ├── fake_iot_camera.py         # Mock MJPEG IoT camera server for testing
-│   └── baseline_traffic_generator.py # Benign HTTP traffic generator for laboratory testing
-│
-├── archive/                       # Safely archived legacy artifacts
-│   └── legacy_root_npm/           # Legacy root-level package files
-│
-├── pytest.ini                     # Pytest configuration pointing to backend
-├── .gitignore                     # Git ignore rules for virtualenvs, caches, logs, db
-├── setup_env.ps1                  # Environment provisioning script
-├── start_backend.ps1              # Dedicated FastAPI backend launcher
-├── start_frontend.ps1             # Dedicated frontend launcher
-├── start_kronos.ps1               # Combined full-stack launcher
-├── run_tests.ps1                  # Automated test runner (167 tests)
-├── run_diagnostics.ps1            # Pre-flight diagnostic runner
-├── run_virtual_lab.ps1            # Virtual IoT laboratory scenario runner
-└── run_demo.ps1                   # Interactive demonstration console
+![KRONOS analyst overview with incident and device summaries, using sample data](docs/screenshots/09-overview-prism-dark-desktop.png)
+
+## Try the preview
+
+Use Node.js 22.12+ and npm. The preview uses fictional data and needs no Python, account, model download or cloud key.
+
+```sh
+git clone https://github.com/rolakantirohithreddy/cyber.git
+cd cyber/frontend
+npm ci
+npm run dev:preview
 ```
 
----
+Open [the local sign-in page](http://127.0.0.1:5173/login) and choose **Open preview workspace**. Open an incident and compare its feature contributions with the agent evidence. Follow the [five-minute walkthrough](docs/WALKTHROUGH.md) for the full route. Stop Vite with Ctrl+C.
 
-## Quick Start (PowerShell)
+## What happens in connected mode?
 
-### 1. Environment Setup
-```powershell
-.\setup_env.ps1
+| Capability | What to look for |
+| --- | --- |
+| Flow classification | A calibrated binary classifier checks 39 features. A second XGBoost model distinguishes 33 attack classes for flagged flows. |
+| Explanation | SHAP values show which inputs influenced a prediction. They do not establish the cause of an incident. |
+| Incident review | Six specialist modules assemble evidence, assess risk, propose a response, validate it and prepare a report. |
+| Investigation | Inspect traces, record notes, review response history and export reports. |
+| Deployment | React 19 and TypeScript use a FastAPI service backed by SQLite. Nginx proxies the container deployment. |
+
+The agents are coordinated Python modules. The optional language provider is separate from the classification models. The training data comes from CICIoT2023. Results on lab traffic may differ from results on your network.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  UI["React analyst workspace"] --> API["FastAPI"]
+  API --> P["Direct flow prediction"]
+  P --> M["Two-stage XGBoost"]
+  S["Authorized telemetry or lab events"] --> D["Detection pipeline"]
+  D --> M
+  M --> E["SHAP explanation when requested"]
+  D -->|Flagged flow| A["Incident agents"]
+  E --> A
+  A --> DB["SQLite incidents and reports"]
+  DB --> API
+  API --> UI
 ```
-*Creates the Python virtual environment (`.venv`), validates Python 3.14+, and installs all required dependencies.*
 
-### 2. Pre-Flight Diagnostics
-```powershell
-.\run_diagnostics.ps1
-```
-*Validates the environment, verifies SHA-256 model checksums, checks Npcap driver availability, ensures database table integrity, and benchmarks ML inference.*
+[Agent sequence and boundaries](docs/SYSTEM.md) · [Feature schema](docs/FEATURE_SCHEMA.md) · [Model notes](docs/ML_MODEL.md)
 
-### 3. Run Automated Tests
-```powershell
-.\run_tests.ps1
-```
-*Runs all 167 automated pytest test cases.*
+## Run and verify
 
-### 4. Start the Application
-- **Backend Only**:
-  ```powershell
-  .\start_backend.ps1
-  ```
-  *Accessible at `http://127.0.0.1:8000` with Swagger docs at `http://127.0.0.1:8000/docs`.*
+The [connected setup](docs/QUICKSTART.md) covers the model, local account, API and frontend. The v4 source uses the [v3.0.0 model asset](https://github.com/rolakantirohithreddy/cyber/releases/tag/v3.0.0). The installer checks its digest before use. Production builds always use connected mode.
 
-- **Frontend Only**:
-  ```powershell
-  .\start_frontend.ps1
-  ```
+Use only systems and data you are authorized to monitor. Start with the preview or an isolated lab. Keep network discovery and host actions disabled on shared infrastructure. Review recommendations before acting. See [security reporting](SECURITY.md) and [deployment precautions](DEPLOYMENT.md).
 
-- **Combined Full Stack**:
-  ```powershell
-  .\start_kronos.ps1
-  ```
+## Project status
 
----
+KRONOS is a research and teaching project. The [roadmap](ROADMAP.md) lists open work. [Release notes](CHANGELOG.md) distinguish the latest changes from earlier tags. Historical engineering reports in `docs/` describe earlier snapshots.
 
-## Demonstration Scenarios
-
-- **Virtual IoT Lab Demonstration**:
-  ```powershell
-  .\run_virtual_lab.ps1
-  ```
-- **Interactive Demonstration Console**:
-  ```powershell
-  .\run_demo.ps1
-  ```
+**Licensing is pending.** Public access alone does not grant general reuse rights. Code, model artifacts, artwork and third-party dependencies may have different rights holders.

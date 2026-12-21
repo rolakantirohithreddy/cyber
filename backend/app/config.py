@@ -133,7 +133,11 @@ class Settings(BaseSettings):
             return warnings
 
         secret = (self.jwt_secret_key or "").strip()
-        if secret == _DEFAULT_DEV_JWT_SECRET or len(secret) < 32:
+        if len(secret) < 32 or secret in {
+            _DEFAULT_DEV_JWT_SECRET,
+            "replace-with-at-least-32-chars-of-cryptographically-random-secret",
+            "change-this-to-a-random-secret-at-least-32-chars",
+        }:
             raise RuntimeError(
                 "Insecure KRONOS_JWT_SECRET_KEY in production. "
                 "Generate a unique secret >= 32 characters before starting KRONOS."

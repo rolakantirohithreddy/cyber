@@ -32,6 +32,15 @@ def test_production_settings_reject_default_or_short_jwt_secret(monkeypatch):
         short_secret.validate_production_security()
 
 
+@pytest.mark.parametrize("example", [".env.example", "backend/.env.example"])
+def test_production_rejects_example_secrets(example):
+    path = Path(__file__).resolve().parents[2] / example
+    secret = next(line.split("=", 1)[1] for line in path.read_text().splitlines()
+                  if line.startswith("KRONOS_JWT_SECRET_KEY="))
+    with pytest.raises(RuntimeError, match="Insecure KRONOS_JWT_SECRET_KEY"):
+        Settings(_env_file=None, env="production", jwt_secret_key=secret).validate_production_security()
+
+
 def test_production_settings_secure_defaults_and_cors():
     strong_secret = "k" * 40
     prod = Settings(

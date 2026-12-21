@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an improvement to an analyst or contributor workflow
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Who needs this and what are they trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a successful result look like?
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Privacy, permissions and alternatives

@@ -116,8 +116,8 @@ class ModelManager:
             with cls._lock:
                 if cls._instance is None:
                     instance = cls()
-                    cls._instance = instance
                     instance.load_artifacts()
+                    cls._instance = instance
         return cls._instance
 
     @property

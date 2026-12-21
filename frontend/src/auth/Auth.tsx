@@ -398,7 +398,7 @@ function PasswordField({
 }
 
 function AuthenticationForm({ screen }: { screen: Screen }) {
-  const { mode, refresh } = useSession()
+  const { mode, refresh, enterPreview } = useSession()
   const navigate = useNavigate()
   const location = useLocation()
   const [fullName, setFullName] = useState('')
@@ -611,6 +611,28 @@ function AuthenticationForm({ screen }: { screen: Screen }) {
       requestLock.current = false
       if (mounted.current) setWorking(false)
     }
+  }
+
+  if (preview) {
+    return (
+      <div className="au-content">
+        <h1>Explore KRONOS</h1>
+        <p className="au-sub">
+          This local preview uses fictional incidents. No account is required.
+          Changes stay in this browser and do not affect any devices.
+        </p>
+        <button
+          className="au-submit"
+          type="button"
+          onClick={() => {
+            enterPreview()
+            navigate('/app', { replace: true })
+          }}
+        >
+          Open preview workspace
+        </button>
+      </div>
+    )
   }
 
   return (
