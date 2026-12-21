@@ -86,3 +86,6 @@ backend/app/services/ml_model/stage2_multiclass_*.json
 !backend/app/services/ml_model/stage2_label_mapping.json
 !backend/app/services/ml_model/best_hyperparams.json
 !backend/app/services/ml_model/stage1_binary_*.json
+
+# Public, non-secret development mode selector
+!frontend/.env.preview

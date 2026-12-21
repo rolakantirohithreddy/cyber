@@ -1,6 +1,6 @@
 # KRONOS AWS EC2 Deployment Guide
 
-Complete operations and deployment guide for **KRONOS v3.0.0** on a single AWS EC2 instance (`t3.large`, Ubuntu 24.04 LTS x86_64, `ap-south-1`).
+Complete operations and deployment guide for **KRONOS v4.0.0** on a single AWS EC2 instance (`t3.large`, Ubuntu 24.04 LTS x86_64, `ap-south-1`).
 
 ---
 
@@ -92,6 +92,7 @@ In GitHub (`https://github.com/rolakantirohithreddy/cyber` → **Settings → Se
 |---|---|---|
 | `EC2_HOST` | Required for auto-deploy | Public IP or DNS hostname of the EC2 instance |
 | `EC2_USER` | Required for auto-deploy | SSH Linux username (`ubuntu`) |
+| `EC2_KNOWN_HOSTS` | Required for deploy and rollback | Verified OpenSSH known_hosts line for the exact EC2_HOST. Obtain the host public key via a trusted EC2 console and confirm its fingerprint before saving. |
 | `EC2_SSH_KEY` | Required for auto-deploy | Private SSH key matching EC2 key pair (`-----BEGIN ... PRIVATE KEY-----`) |
 | `GHCR_READ_TOKEN` | Required for private GHCR pull | Classic or fine-grained GitHub PAT with `read:packages` scope so EC2 can pull private `ghcr.io` images |
 | `KRONOS_STAGE2_MODEL_URL` | Optional alternative | Direct pre-signed HTTPS URL to download `stage2_multiclass_20260927_184325.json` in CI if not attached to a GitHub Release |
@@ -108,7 +109,7 @@ In GitHub (`https://github.com/rolakantirohithreddy/cyber` → **Settings → Se
 
 ## 5. Required Environment Variables (`.env` on EC2)
 
-Reference template: [`.env.example`](file:///C:/Users/HP/Desktop/SDC-II/security/.env.example) (root for Docker Compose) and [`backend/.env.example`](file:///C:/Users/HP/Desktop/SDC-II/security/backend/.env.example) (local backend dev).
+Reference template: [`.env.example`](.env.example) (root for Docker Compose) and [`backend/.env.example`](backend/.env.example) (local backend dev).
 
 | Variable | Example / Production Value | Purpose |
 |---|---|---|
@@ -148,7 +149,7 @@ ecacc23e761614c862c53a9b642539f40ac06820dbeec03ed92990a81b52c643  stage2_multicl
 ```
 
 ### A. Transfer to EC2 Host (`scp`)
-Run from your Windows PowerShell in `c:\Users\HP\Desktop\SDC-II\security`:
+Run from the repository root in Windows PowerShell after preparing the destination directory:
 ```powershell
 scp -i C:\path\to\kronos-key.pem `
   backend\app\services\ml_model\stage2_multiclass_20260927_184325.json `
@@ -160,14 +161,16 @@ sha256sum /opt/kronos/app/models/stage2_multiclass_20260927_184325.json
 # Expected: ecacc23e761614c862c53a9b642539f40ac06820dbeec03ed92990a81b52c643
 ```
 
-### B. Make Model Available to GitHub Actions CI (`v3.0.0` Private Release Asset)
-So `backend-tests` in `.github/workflows/ci-cd.yml` runs real XGBoost inference tests before every build:
-1. Open your private repo `https://github.com/rolakantirohithreddy/cyber/releases`.
-2. Draft or edit release tag `v3.0.0` (`MODEL_RELEASE_TAG`).
-3. Upload `backend/app/services/ml_model/stage2_multiclass_20260927_184325.json` as a release asset.
-   *(Alternative: upload to private S3/pre-signed HTTPS and store URL in `KRONOS_STAGE2_MODEL_URL` secret.)*
+### B. Public release and CI
 
----
+The [v3.0.0 asset](https://github.com/rolakantirohithreddy/cyber/releases/tag/v3.0.0) supplies Stage 2 for the v4 checkout. Use Python 3.11+ on the host from the cloned repository root.
+
+```bash
+python3 scripts/model.py --directory models
+python3 scripts/model.py --directory models --check
+```
+
+CI verifies the same digest. Pull requests cannot publish images or deploy. Main-branch pushes can publish images and deploy when enabled. Keep DEPLOY_ENABLED false while evaluating changes. Both deployment workflows require a verified EC2_KNOWN_HOSTS secret. Never copy example JWT values into production.
 
 ## 7. Exact Server Setup Commands (Run Once on EC2)
 
@@ -175,26 +178,13 @@ So `backend-tests` in `.github/workflows/ci-cd.yml` runs real XGBoost inference 
    ```bash
    ssh -i /path/to/kronos-key.pem ubuntu@<EC2_PUBLIC_IP>
    ```
-2. Generate an SSH deploy key on EC2 (read-only access to the private GitHub repo) or prepare a fine-grained PAT for `git clone`:
-   ```bash
-   ssh-keygen -t ed25519 -C "kronos-ec2-deploy" -f ~/.ssh/github_deploy -N ""
-   cat ~/.ssh/github_deploy.pub
-   # Add this public key in GitHub -> Repo Settings -> Deploy keys (Allow write access: OFF)
-   ```
-3. Configure SSH to use the deploy key cleanly:
-   ```bash
-   cat >> ~/.ssh/config <<'EOF'
-   Host github.com
-     IdentityFile ~/.ssh/github_deploy
-     IdentitiesOnly yes
-   EOF
-   chmod 600 ~/.ssh/config
-   ```
+2. Use the public HTTPS clone. No GitHub deploy key is needed for read access.
+3. Review the host initialization script and firewall changes before proceeding on a fresh host.
 4. Initialize OS packages, 2 GB swap, Docker, Compose v2, UFW firewall, `fail2ban`, and `/opt/kronos/app`:
    ```bash
    sudo mkdir -p /opt/kronos/app
    sudo chown -R ubuntu:ubuntu /opt/kronos
-   git clone git@github.com:rolakantirohithreddy/cyber.git /opt/kronos/app
+   git clone https://github.com/rolakantirohithreddy/cyber.git /opt/kronos/app
    cd /opt/kronos/app
    chmod +x deploy/*.sh
    sudo ./deploy/ec2-init.sh ubuntu
@@ -265,11 +255,11 @@ The `certbot` service (`--profile https`) checks certificate renewal every 12 ho
 
 ## 10. CI/CD Activation Instructions
 
-Workflow files: [`.github/workflows/ci-cd.yml`](file:///C:/Users/HP/Desktop/SDC-II/security/.github/workflows/ci-cd.yml) and [`.github/workflows/rollback.yml`](file:///C:/Users/HP/Desktop/SDC-II/security/.github/workflows/rollback.yml).
+Workflow files: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) and [`.github/workflows/rollback.yml`](.github/workflows/rollback.yml).
 
 1. Ensure the Stage 2 model asset is uploaded to GitHub Release `v3.0.0` (Section 6B).
 2. Confirm EC2 initial deployment passed `./deploy/healthcheck.sh`.
-3. Add GitHub Actions secrets `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, and `GHCR_READ_TOKEN`.
+3. Add GitHub Actions secrets `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `EC2_KNOWN_HOSTS`, and `GHCR_READ_TOKEN`.
 4. Add GitHub Actions variable `DEPLOY_ENABLED=true`.
 5. Future pushes to `main` (excluding docs-only changes) automatically:
    - Run all backend `pytest` + frontend `eslint` / `vitest` / `vite build` checks.
@@ -313,23 +303,6 @@ docker exec kronos-frontend nginx -t
 
 ---
 
-## 12. Cost-Saving Recommendations ($120 AWS Credits)
+## 12. Before enabling automation
 
-1. **Stay single-instance (`t3.large`)**: Do NOT add RDS (~$15–30/mo), ALB (~$18–22/mo), NAT Gateway (~$32+/mo), or CloudFront/EFS. SQLite WAL + Nginx reverse proxy inside one `t3.large` keeps monthly costs minimal (~$0.09/hr on-demand in `ap-south-1`, plus ~$2.40/mo for 30 GB `gp3`).
-2. **Stop EC2 when not actively testing or presenting**: Stopping `t3.large` halts EC2 compute billing (~$65/mo dropped to ~$2.40/mo EBS storage). Start it cleanly before demos; containers with `restart: unless-stopped` boot back up automatically within ~30–45 seconds.
-3. **Set an AWS Billing Alarm**: Configure CloudWatch / AWS Budgets alert at **$20** and **$50** so you never exhaust your $120 credit unexpectedly.
-4. **Disk hygiene**: `deploy/ec2-init.sh` caps Docker JSON logs (`15 MB x 3`) and `deploy/deploy.sh` prunes stale image layers >72h old so the `30 GB` `gp3` volume never fills up.
-
----
-
-## 13. Remaining Manual Actions (Strict Order)
-
-1. **Rotate local secrets before cloud go-live**: Generate a new Gmail App Password and new 48+ char `KRONOS_JWT_SECRET_KEY` (and rotate `GEMINI_API_KEY` if used); never reuse local development `.env` secrets in production.
-2. **Commit & push your prepared deployment changes** to `main` on GitHub (`git status` review -> `git add` -> `git commit` -> `git push origin main`).
-3. **Create GitHub Release `v3.0.0`** on `rolakantirohithreddy/cyber` and attach `backend/app/services/ml_model/stage2_multiclass_20260927_184325.json` so CI backend tests can download it.
-4. **Launch EC2 `t3.large`** in `ap-south-1` (Ubuntu 24.04 LTS, 30 GB gp3, IMDSv2 required, Security Group inbound `22` from your IP + `80` + `443` from `0.0.0.0/0`).
-5. **Run EC2 initialization & clone repo** (`ec2-init.sh`, GitHub deploy key, clone into `/opt/kronos/app`).
-6. **SCP the 114 MiB Stage 2 model** to `/opt/kronos/app/models/stage2_multiclass_20260927_184325.json` and verify SHA-256.
-7. **Populate `/opt/kronos/app/.env`** from `.env.example`, start stack (`./deploy/deploy.sh --local` or GHCR), and create the admin account via `python -m app.bootstrap`.
-8. *(Optional)* Point a domain `A` record to the EC2 IP and run `./deploy/enable-https.sh <domain> <email>`, then update `KRONOS_FRONTEND_URL` & `KRONOS_CORS_ORIGINS` to `https://<domain>`.
-9. **Add GitHub Secrets & set `DEPLOY_ENABLED=true`** (`EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, `GHCR_READ_TOKEN`) to activate automated CI/CD deployment.
+Use a staging host first. Confirm TLS, successful database restore, model readiness, SSH host verification, and rollback to a known image tag. Check current AWS pricing and set a budget alert. Keep deployment disabled until these checks pass.

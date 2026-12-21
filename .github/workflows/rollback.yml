@@ -19,17 +19,19 @@ jobs:
   rollback:
     name: Roll Back EC2 Deployment
     runs-on: ubuntu-latest
-    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    if: ${{ github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' }}
     steps:
       - name: Configure SSH access
         env:
           EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
           EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/kronos_ec2
           chmod 600 ~/.ssh/kronos_ec2
-          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          test -n "$EC2_KNOWN_HOSTS"
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Execute rollback script on EC2
         env:
@@ -40,8 +42,12 @@ jobs:
           TARGET_TAG: ${{ inputs.target_tag }}
           DEPLOY_DIR: ${{ vars.EC2_DEPLOY_DIR || '/opt/kronos/app' }}
         run: |
-          printf '%s\n' "$GHCR_READ_TOKEN" | ssh -i ~/.ssh/kronos_ec2 -o StrictHostKeyChecking=accept-new "${EC2_USER}@${EC2_HOST}" \
-            "cd '$DEPLOY_DIR' && docker login ghcr.io -u '$GHCR_READ_USER' --password-stdin && ./deploy/rollback.sh '$TARGET_TAG'"
+          [[ "$DEPLOY_DIR" =~ ^/[a-zA-Z0-9_./-]+$ ]] || exit 2
+          [[ "$GHCR_READ_USER" =~ ^[a-zA-Z0-9_.-]+$ ]] || exit 2
+          [[ -z "$TARGET_TAG" || "$TARGET_TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] || exit 2
+          remote=(ssh -i ~/.ssh/kronos_ec2 -o StrictHostKeyChecking=yes "${EC2_USER}@${EC2_HOST}")
+          printf '%s\n' "$GHCR_READ_TOKEN" | "${remote[@]}" "docker login ghcr.io -u '$GHCR_READ_USER' --password-stdin"
+          "${remote[@]}" "cd '$DEPLOY_DIR' && ./deploy/rollback.sh '$TARGET_TAG'"
 
       - name: Cleanup SSH key
         if: always()
